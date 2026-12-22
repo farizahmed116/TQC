@@ -2,7 +2,7 @@ const TEXT = {
   ur: {
     title:"TQC تعلیمی نظام", wait:"انتظار کریں…",
     updateTitle:"نئی اپڈیٹ آ گئی ہے", updateText:"ایپ استعمال کرنے کے لیے پہلے اپڈیٹ کریں۔", updateBtn:"اپڈیٹ کریں",
-    offline:"اپڈیٹ چیک نہیں ہو سکی۔ انٹرنیٹ دیکھیں۔", retry:"دوبارہ کوشش کریں",
+    offline:"کنکشن نہیں ہو سکا۔ انٹرنیٹ دیکھیں۔", retry:"دوبارہ کوشش کریں",
     loginText:"صرف منظور شدہ ای میل سے لاگ اِن ہو سکتا ہے۔", loginBtn:"Google سے لاگ اِن کریں",
     notSet:"لاگ اِن ابھی سیٹ نہیں ہوا۔", notAllowed:"اس ای میل کو اجازت نہیں ہے۔", error:"مسئلہ ہوا، دوبارہ کوشش کریں۔",
     guestBtn:"بطور مہمان دیکھیں", guest:"مہمان", demoNote:"یہ فرضی نمونہ ڈیٹا ہے۔ یہاں کچھ بدلا نہیں جا سکتا۔", home:"ہوم", logout:"لاگ آؤٹ", head:"ہیڈ ایڈمن", accountant:"اکاؤنٹنٹ", teacher:"ٹیچر",
@@ -26,7 +26,7 @@ const TEXT = {
   en: {
     title:"TQC Education System", wait:"Please wait…",
     updateTitle:"A new update is available", updateText:"Please update before using the app.", updateBtn:"Update",
-    offline:"Could not check for updates. Check your internet.", retry:"Try again",
+    offline:"Could not connect. Check your internet.", retry:"Try again",
     loginText:"Only approved email addresses can sign in.", loginBtn:"Continue with Google",
     notSet:"Sign-in is not set up yet.", notAllowed:"This email is not approved.", error:"Something went wrong. Please try again.",
     guestBtn:"View as guest", guest:"Guest", demoNote:"This is invented sample data. Nothing can be changed here.", home:"Home", logout:"Sign out", head:"Head Admin", accountant:"Accountant", teacher:"Teacher",

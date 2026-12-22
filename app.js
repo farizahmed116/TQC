@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "1.7.0";
+const APP_VERSION = "1.7.1";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -521,7 +521,7 @@ async function userForm(box, teacher) {
   }, () => go(page));
 }
 
-async function logout() { if (!guest) await client.auth.signOut(); toLogin(); }
+async function logout() { if (!guest) await client.auth.signOut({ scope: "local" }); toLogin(); }
 
 // Redraws every visible string, so switching needs no reload.
 function render() {
@@ -600,13 +600,15 @@ async function start() {
       await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
       client = supabase.createClient(CONFIG.url, CONFIG.key);
     }
-    const { data: { session } } = await client.auth.getSession();
+    const { data: { session }, error: sessionError } = await client.auth.getSession();
+    // A saved sign-in that could not be renewed for lack of a connection is still signed in.
+    if (sessionError && sessionError.name === "AuthRetryableFetchError") { show("offline"); return; }
     if (!session) { toLogin(authError ? "error" : ""); return; }
     const email = session.user.email.toLowerCase();
     const { data, error } = await client.from("allowed_users").select("*").eq("email", email).maybeSingle();
     if (error) throw error;
     if (!data || data.active === false || !PAGES[data.role]) {
-      await client.auth.signOut();
+      await client.auth.signOut({ scope: "local" });
       toLogin("notAllowed");
       return;
     }
@@ -615,9 +617,12 @@ async function start() {
     if (saved === "ur" || saved === "en") setLang(saved, false); else setLang(lang);
     if (await isCurrent()) { show("app"); listen(); go("home"); }
   } catch (e) {
-    toLogin("error");
+    // A weak connection must not look like being signed out.
+    if (!navigator.onLine || /fetch|network|load/i.test(e && (e.message || e.type) || "")) show("offline");
+    else toLogin("error");
   }
 }
+addEventListener("online", () => { if (screen === "offline") start(); });
 
 document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { setLang(b.dataset.lang); draw(); });
 $("menuBtn").append(icon("menu"));
