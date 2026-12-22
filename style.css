@@ -55,7 +55,7 @@ body.in header,body.in #authLang{display:none}
 .navItem{width:100%;justify-content:flex-start;color:#fff;padding:2px 12px}
 .navItem.on{background:#ffffff17;border-color:#c6a45c66}
 .navItem.on svg{color:var(--gold)}
-#logoutBtn{margin-top:12px;border-top-color:#ffffff26;border-radius:0}
+#layoutBtn{margin-top:12px;border-top-color:#ffffff26;border-radius:0}
 .page{flex:1;min-width:0}
 .top{display:flex;align-items:center;gap:10px;padding:8px 20px;background:#fff;border-bottom:1px solid var(--gray);position:sticky;top:0;z-index:5;min-height:60px}
 html[lang] .top h2{margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -152,48 +152,47 @@ dialog::backdrop{background:#142b4588}
 @keyframes shimmer{to{background-position:-150% 0}}
 @media (hover:hover){button.stat:hover,.person:hover{transform:translateY(-2px)}}
 
-@media (max-width:899px){
-  body:not(.in){display:block;background:url(pattern.svg),var(--bg)}
-  body:not(.in) main{min-height:0;justify-content:flex-start;padding-top:20px}
-  header{padding:28px 16px;border-radius:0 0 24px 24px}
-  header img{width:80px;height:80px}
-  html[lang] h1{font-size:21px}
-  #side{position:fixed;z-index:30;top:0;bottom:0;width:260px;inset-inline-start:-270px;overflow-y:auto;visibility:hidden;transition:inset-inline-start .22s,visibility .22s}
-  #app.open #side{inset-inline-start:0;visibility:visible}
-  #app.open #scrim{display:block;position:fixed;inset:0;z-index:25;background:#0008}
-  .top{background:var(--navy);color:#fff;border:0;padding:6px 10px;gap:8px}
-  #menuBtn{display:inline-flex;padding:0;width:44px;color:#fff}
-  #topSearch,.me{display:none}
-  .lang{border-color:#ffffff55;background:none}
-  html[lang] .top .lang button{color:#fff}
-  html[lang] .top .lang button[aria-pressed=true]{background:#fff;color:var(--navy)}
-  #view{padding:12px 12px 100px}
-  #demoNote{margin:10px 12px 0}
-  #tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:fixed;z-index:8;left:0;right:0;bottom:0;padding:4px 4px max(6px,env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--gray)}
-  .tab{flex-direction:column;gap:0;padding:2px;color:var(--muted);min-width:0}
-  html[lang] .tab{font-size:12px}
-  html[lang=ur] .tab{font-size:14px;line-height:1.8}
-  .tab.on{color:var(--emerald)}
-  .panel{padding:12px}
-  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .stat{gap:10px;padding:10px}
-  .stat b{font-size:22px}
-  .profile{grid-template-columns:minmax(0,1fr)}
-  table,tbody,tr,td{display:block}
-  thead{display:none}
-  tr{border:1px solid var(--gray);border-radius:12px;padding:8px 12px;margin-bottom:8px}
-  td{border:0;padding:2px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}
-  td::before{content:attr(data-label);color:var(--muted);font-size:.85em}
-  td:first-child::before,td:empty{display:none}
-  td:first-child{display:block}
-  .who small{display:block}
-  .filters ~ div td:not(:first-child){display:none}
-  .accounts td:nth-child(2),.accounts td:nth-child(4){display:none}
-  .filters input{flex-basis:100%}
-  .filters select{flex:1 1 0;min-width:0;padding:4px}
-  .toolbar .wide{display:none}
-  .fab{display:inline-flex;position:fixed;z-index:9;inset-inline-end:16px;bottom:82px;width:54px;height:54px;border-radius:16px;background:var(--emerald);color:#fff;box-shadow:0 8px 20px #142b4540}
-  .toolbar:has(>.fab){margin:0}
-  .act time{display:none}
-}
+/* App mode: phone layout */
+html.app body:not(.in){display:block;background:url(pattern.svg),var(--bg)}
+html.app body:not(.in) main{min-height:0;justify-content:flex-start;padding-top:20px}
+html.app header{padding:28px 16px;border-radius:0 0 24px 24px}
+html.app header img{width:80px;height:80px}
+html.app[lang] h1{font-size:21px}
+html.app #side{position:fixed;z-index:30;top:0;bottom:0;width:260px;inset-inline-start:-270px;overflow-y:auto;visibility:hidden;transition:inset-inline-start .22s,visibility .22s}
+html.app #app.open #side{inset-inline-start:0;visibility:visible}
+html.app #app.open #scrim{display:block;position:fixed;inset:0;z-index:25;background:#0008}
+html.app .top{background:var(--navy);color:#fff;border:0;padding:6px 10px;gap:8px}
+html.app #menuBtn{display:inline-flex;padding:0;width:44px;color:#fff}
+html.app #topSearch,html.app .me{display:none}
+html.app .lang{border-color:#ffffff55;background:none}
+html.app[lang] .top .lang button{color:#fff}
+html.app[lang] .top .lang button[aria-pressed=true]{background:#fff;color:var(--navy)}
+html.app #view{padding:12px 12px 100px}
+html.app #demoNote{margin:10px 12px 0}
+html.app #tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:fixed;z-index:8;left:0;right:0;bottom:0;padding:4px 4px max(6px,env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--gray)}
+html.app .tab{flex-direction:column;gap:0;padding:2px;color:var(--muted);min-width:0}
+html.app[lang] .tab{font-size:12px}
+html.app[lang=ur] .tab{font-size:14px;line-height:1.8}
+html.app .tab.on{color:var(--emerald)}
+html.app .panel{padding:12px}
+html.app .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html.app .stat{gap:10px;padding:10px}
+html.app .stat b{font-size:22px}
+html.app .profile{grid-template-columns:minmax(0,1fr)}
+html.app table,html.app tbody,html.app tr,html.app td{display:block}
+html.app thead{display:none}
+html.app tr{border:1px solid var(--gray);border-radius:12px;padding:8px 12px;margin-bottom:8px}
+html.app td{border:0;padding:2px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}
+html.app td::before{content:attr(data-label);color:var(--muted);font-size:.85em}
+html.app td:first-child::before,html.app td:empty{display:none}
+html.app td:first-child{display:block}
+html.app .who small{display:block}
+html.app .filters ~ div td:not(:first-child){display:none}
+html.app .accounts td:nth-child(2),html.app .accounts td:nth-child(4){display:none}
+html.app .filters input{flex-basis:100%}
+html.app .filters select{flex:1 1 0;min-width:0;padding:4px}
+html.app .toolbar .wide{display:none}
+html.app .fab{display:inline-flex;position:fixed;z-index:9;inset-inline-end:16px;bottom:82px;width:54px;height:54px;border-radius:16px;background:var(--emerald);color:#fff;box-shadow:0 8px 20px #142b4540}
+html.app .toolbar:has(>.fab){margin:0}
+html.app .act time{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}

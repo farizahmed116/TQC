@@ -18,6 +18,7 @@ const TEXT = {
     overview:"خلاصہ", back:"واپس", details:"تفصیلات", personal:"ذاتی معلومات", enrolment:"داخلہ", guardian:"سرپرست", date_of_birth:"تاریخِ پیدائش", admission_date:"تاریخِ داخلہ", guardian_name:"سرپرست کا نام", auto:"خود بخود بنے گی", classIds:"سونپی گئی کلاسیں", subjectIds:"سونپے گئے مضامین",
     saved:"محفوظ ہو گیا", deactivateTitle:"یہ اکاؤنٹ بند کریں؟", deactivateText:"یہ شخص لاگ اِن نہیں کر سکے گا۔ آپ اسے دوبارہ فعال کر سکتے ہیں۔", deactivate:"بند کریں",
     settings:"ترتیبات", institution:"ادارے کا نام", language:"زبان", currency:"کرنسی", updateCenter:"اپڈیٹ سینٹر", version:"ورژن", checkUpdate:"اپڈیٹ چیک کریں", upToDate:"ایپ تازہ ترین ہے",
+    viewMode:"دیکھنے کا انداز", layout_auto:"خودکار", layout_app:"ایپ موڈ", layout_desktop:"ڈیسک ٹاپ موڈ", toApp:"📱 ایپ موڈ", toDesktop:"🖥 ڈیسک ٹاپ موڈ",
     saveError:"محفوظ نہیں ہو سکا۔ شاید یہ پہلے سے موجود ہے۔", dbUpdate:"ڈیٹا نہیں کھل سکا۔ شاید ڈیٹابیس کی اپڈیٹ (SQL) باقی ہے۔",
     lastHead:"کم از کم ایک فعال ہیڈ ایڈمن ضروری ہے۔",
     INSERT:"شامل کیا", UPDATE:"تبدیل کیا", DELETE:"ہٹایا", allowed_users:"صارف"
@@ -41,6 +42,7 @@ const TEXT = {
     overview:"Overview", back:"Back", details:"Details", personal:"Personal details", enrolment:"Enrolment", guardian:"Guardian", date_of_birth:"Date of birth", admission_date:"Admission date", guardian_name:"Guardian name", auto:"Created automatically", classIds:"Assigned classes", subjectIds:"Assigned subjects",
     saved:"Saved", deactivateTitle:"Deactivate this account?", deactivateText:"This person will not be able to sign in. You can activate it again.", deactivate:"Deactivate",
     settings:"Settings", institution:"Institution name", language:"Language", currency:"Currency", updateCenter:"Update Center", version:"Version", checkUpdate:"Check for updates", upToDate:"The app is up to date",
+    viewMode:"View mode", layout_auto:"Auto", layout_app:"App", layout_desktop:"Desktop", toApp:"📱 App mode", toDesktop:"🖥 Desktop mode",
     saveError:"Could not save. It may already exist.", dbUpdate:"Could not load data. The database update (SQL) may still be needed.",
     lastHead:"At least one active Head Admin is required.",
     INSERT:"added", UPDATE:"changed", DELETE:"removed", allowed_users:"User"

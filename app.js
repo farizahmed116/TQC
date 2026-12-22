@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.7.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -18,6 +18,29 @@ let view = { page: "home" }, drawing = 0, timer = 0;
 let lang = "ur";
 try { if (localStorage.getItem("lang") === "en") lang = "en"; } catch (e) {}
 const t = key => TEXT[lang][key] || key;
+
+// "auto" picks by device; "app" and "desktop" are the person's own choice.
+let layout = "auto";
+try { layout = localStorage.getItem("tqcLayout") || "auto"; } catch (e) {}
+const isApp = () => document.documentElement.classList.contains("app");
+
+function applyLayout() {
+  const root = document.documentElement, touch = matchMedia("(pointer: coarse)").matches;
+  const phone = touch && window.screen.width < 900;
+  const app = layout === "app" || (layout === "auto" && (root.clientWidth < 900 || phone));
+  // A wide page on a phone: desktop mode, or the browser's "Desktop site" setting.
+  document.querySelector("meta[name=viewport]").content = layout === "desktop" && phone ? "width=1100, initial-scale=" + (window.screen.width / 1100).toFixed(3) : "width=device-width, initial-scale=1";
+  root.classList.toggle("app", app);
+  // With "Desktop site" on, the browser ignores the width above, so enlarge the app layout instead.
+  root.style.zoom = app && phone && innerWidth > window.screen.width * 1.3 ? innerWidth / window.screen.width : "";
+}
+function setLayout(value) {
+  layout = value;
+  try { localStorage.setItem("tqcLayout", value); } catch (e) {}
+  applyLayout(); menu(false); render(); if (role) draw();
+}
+addEventListener("resize", applyLayout);
+applyLayout();
 
 // What each role can open. The database enforces the same rules.
 const PAGES = {
@@ -348,8 +371,13 @@ const VIEWS = {
       return b;
     }));
     const line = (label, value) => h("div", { className: "line" }, h("span", { textContent: label }), value);
+    const modes = h("div", { className: "lang" }, ["auto","app","desktop"].map(mode => {
+      const b = h("button", { type: "button", textContent: t("layout_" + mode), onclick: () => setLayout(mode) });
+      b.setAttribute("aria-pressed", mode === layout);
+      return b;
+    }));
     box.append(h("div", { className: "panels" },
-      card(t("settings"), line(t("institution"), h("bdi", { textContent: "Taleem Quality Center" })), line(t("language"), seg), line(t("currency"), h("b", { textContent: "SAR" })),
+      card(t("settings"), line(t("institution"), h("bdi", { textContent: "Taleem Quality Center" })), line(t("language"), seg), line(t("viewMode"), modes), line(t("currency"), h("b", { textContent: "SAR" })),
         btn(t("logout"), "outline", logout)),
       card(t("updateCenter"), h("div", { className: "state" }, icon("refresh"), h("b", { textContent: t("version") + " " + APP_VERSION }),
         btn(t("checkUpdate"), "primary", async () => { if (await isCurrent()) toast(t("upToDate")); })))));
@@ -509,6 +537,7 @@ function render() {
   $("meAvatar").textContent = Array.from($("who").textContent)[0] || "";
   $("topSearch").placeholder = t("searchTop");
   $("topSearch").setAttribute("aria-label", t("searchTop"));
+  $("layoutBtn").textContent = t(isApp() ? "toDesktop" : "toApp");
   drawNav();
   $("demoNote").hidden = !guest;
 }
@@ -607,6 +636,7 @@ $("loginBtn").onclick = () => client.auth.signInWithOAuth({
   options: { redirectTo: location.origin + location.pathname }
 });
 $("logoutBtn").onclick = logout;
+$("layoutBtn").onclick = () => setLayout(isApp() ? "desktop" : "app");
 $("topSearch").onkeydown = e => {
   if (e.key !== "Enter") return;
   go("students", { query: e.target.value });
