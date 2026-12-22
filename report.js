@@ -66,7 +66,7 @@ async function drawPages({ title, subtitle, blocks, landscape, sample }) {
       c.fillStyle = "#fff"; c.fillRect(x, 25, 100, 100);
       c.drawImage(logo, x, 25, 100, 100);
     }
-    write("Taleem Quality Center", 124, 600, 42, 34, { bold: true, color: "#fff" });
+    write("TQC", 124, 600, 42, 34, { bold: true, color: "#fff" });
     write(t("tagline"), 124, 600, 92, 17, { color: "#c6a45c" });
     write(title, inner - 600, 600, 48, 32, { bold: true, color: "#fff", align: "end" });
     y = 185;

@@ -1,6 +1,6 @@
 const TEXT = {
   ur: {
-    title:"TQC تعلیمی نظام", wait:"انتظار کریں…",
+    title:"TQC", wait:"انتظار کریں…",
     updateTitle:"نئی اپڈیٹ آ گئی ہے", updateText:"ایپ استعمال کرنے کے لیے پہلے اپڈیٹ کریں۔", updateBtn:"اپڈیٹ کریں",
     offline:"کنکشن نہیں ہو سکا۔ انٹرنیٹ دیکھیں۔", retry:"دوبارہ کوشش کریں",
     loginText:"صرف منظور شدہ ای میل سے لاگ اِن ہو سکتا ہے۔", loginBtn:"Google سے لاگ اِن کریں",
@@ -25,7 +25,7 @@ const TEXT = {
     INSERT:"شامل کیا", UPDATE:"تبدیل کیا", DELETE:"ہٹایا", allowed_users:"صارف"
   },
   en: {
-    title:"TQC Education System", wait:"Please wait…",
+    title:"TQC", wait:"Please wait…",
     updateTitle:"A new update is available", updateText:"Please update before using the app.", updateBtn:"Update",
     offline:"Could not connect. Check your internet.", retry:"Try again",
     loginText:"Only approved email addresses can sign in.", loginBtn:"Continue with Google",

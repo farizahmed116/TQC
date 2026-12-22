@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "1.8.0";
+const APP_VERSION = "1.8.1";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -410,7 +410,7 @@ const VIEWS = {
       return b;
     }));
     box.append(h("div", { className: "panels" },
-      card(t("settings"), line(t("institution"), h("bdi", { textContent: "Taleem Quality Center" })), line(t("language"), seg), line(t("viewMode"), modes), line(t("currency"), h("bdi", { textContent: "PKR" })),
+      card(t("settings"), line(t("institution"), h("bdi", { textContent: "TQC" })), line(t("language"), seg), line(t("viewMode"), modes), line(t("currency"), h("bdi", { textContent: "PKR" })),
         btn(t("logout"), "outline", logout)),
       card(t("updateCenter"), h("div", { className: "state" }, icon("refresh"), h("b", { textContent: t("version") + " " + APP_VERSION }),
         btn(t("checkUpdate"), "primary", async () => { if (await isCurrent()) toast(t("upToDate")); })))));
