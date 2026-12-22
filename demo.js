@@ -23,6 +23,7 @@ const DEMO = {
   const ids = DEMO.students.map(s => s.id);
   DEMO.fee_invoices = ids.map((id, i) => ({ id: i + 1, invoice_no: "DEMO-INV-" + (i + 1), student_id: id, month: month + "-01", title: "", amount: 3000, paid: [3000, 1000, 0][i % 3], due_date: month + "-10", created_at: month + "-01" }));
   DEMO.fee_payments = DEMO.fee_invoices.filter(i => i.paid).map((i, n) => ({ id: n + 1, receipt_no: "DEMO-RCP-" + (n + 1), invoice_id: i.id, amount: i.paid, paid_on: month + "-05", method: "cash", received_by: "accountant@example.com" }));
+  DEMO.test_marks = ids.slice(0, 2).map((id, i) => ({ id: i + 1, student_id: id, class_id: 1, subject_id: 1, title: "Sample test", date: month + "-01", total: 20, obtained: [17, 14][i] }));
   DEMO.attendance = [];
   for (let day = 1; day <= d.getDate(); day++) for (const [i, s] of DEMO.students.entries())
     DEMO.attendance.push({ id: DEMO.attendance.length + 1, student_id: s.id, class_id: s.class_id, date: month + "-" + pad(day), status: (day + i) % 7 === 0 ? "absent" : (day + i) % 5 === 0 ? "late" : "present" });

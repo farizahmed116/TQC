@@ -233,7 +233,8 @@ async function feesView(box) {
 // Fee and attendance history on a student's page, plus the downloadable form.
 async function studentExtras(box, r, x, toolbar) {
   const money_ = role === "head" || role === "accountant", marks_ = role === "head" || role === "teacher";
-  let invoices = [], marks = [], failed = false;
+  let invoices = [], marks = [], failed = false, tests = [], subjects = x.subjects;
+  if (marks_) try { tests = await rows("test_marks", "date", false, { eq: { student_id: r.id } }); } catch (e) {}
   try {
     if (money_) invoices = await rows("fee_invoices", "id", true, { eq: { student_id: r.id } });
     if (marks_) marks = await rows("attendance", "id", true, { eq: { student_id: r.id } });
@@ -241,6 +242,9 @@ async function studentExtras(box, r, x, toolbar) {
   const n = countMarks(marks);
   if (failed) box.append(card(null, emptyState("refresh", t("dbUpdate"))));
   if (marks_) box.append(card(t("attendance"), statLine(["present", "absent", "late"].map(k => [k, "attendance", t(k), n[k]]))));
+  const testName = m => [subjects[m.subject_id], m.title].filter(Boolean).join(" — ");
+  if (marks_) box.append(card(t("marks"), tests.length ? tests.map(m => h("div", { className: "line" }, h("span", { textContent: testName(m) + " · " + day(m.date), dir: "auto" }),
+    h("bdi", { textContent: Number(m.obtained) + " / " + Number(m.total) }))) : emptyState("marks", t("empty"))));
   if (money_) box.append(card(t("fees"), invoices.length ? invoices.map(i => h("button", { type: "button", className: "fee", onclick: () => go("fees", { id: i.id, month: i.month.slice(0, 7) }) },
     h("span", { className: "grow" }, h("b", { textContent: monthName(i.month) }), h("small", { textContent: ltr(i.invoice_no) + " · " + feeTitle(i) })),
     h("span", { className: "end" }, h("b", { textContent: money(i.amount) }), feeBadge(i)))) : emptyState("fees", t("noInvoices"))));
@@ -251,6 +255,8 @@ async function studentExtras(box, r, x, toolbar) {
       { type: "pairs", title: t("enrolment"), items: [[t("student_no"), ltr(r.student_no)], [t("class_id"), x.classes[r.class_id]], [t("admission_date"), r.admission_date ? day(r.admission_date) : ""], [t("status"), t(r.active === false ? "inactive" : "active")]] },
       { type: "pairs", title: t("guardian"), items: [[t("guardian_name"), r.guardian_name], [t("guardian_phone"), r.guardian_phone && ltr(r.guardian_phone)], [t("address"), r.address]] },
       ...(marks_ && !failed ? [{ type: "pairs", title: t("attendance"), items: ["present", "absent", "late"].map(k => [t(k), String(n[k])]) }] : []),
+      ...(marks_ && tests.length ? [{ type: "table", title: t("marks"), columns: [[t("test"), 3], [t("date"), 1.6], [t("obtained"), 1], [t("total"), 1]],
+        rows: tests.map(m => [testName(m), day(m.date), String(Number(m.obtained)), String(Number(m.total))]) }] : []),
       ...(money_ && !failed ? [{ type: "table", title: t("fees"), columns: [[t("month"), 2], [t("invoice"), 2], [t("amount"), 1.5], [t("paid"), 1.5], [t("balance"), 1.5]],
         rows: invoices.map(i => [monthName(i.month), ltr(i.invoice_no), money(i.amount), money(i.paid), money(balance(i))]) }] : []),
       { type: "sign", labels: [t("guardian"), t("head")] }
@@ -267,7 +273,7 @@ const lessonName = (a, x) => [x.subjects[a.subject_id], x.classes[a.class_id]].f
 
 function todayClasses(links, x) {
   const d = new Date(), now = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-  return card(t("todayClasses"), links.length ? [...links].sort(byTime).map(a => {
+  return card(t("todayClasses"), bellControls(links, x), links.length ? [...links].sort(byTime).map(a => {
     const running = a.start_time && hm(a.start_time) <= now && now < hm(a.end_time);
     return h("div", { className: "line lesson" + (running ? " now" : "") },
       h("b", { textContent: lessonName(a, x), dir: "auto" }),
@@ -308,3 +314,114 @@ async function timesForm(box) {
   };
   box.append(form);
 }
+
+// Test marks: one row per student, subject, test name and date.
+async function marksView(box) {
+  const x = await lookups(), me = user ? user.email.toLowerCase() : "";
+  // A teacher gives marks for their own subjects, or every subject of a class assigned as a whole.
+  const allowed = x.subjectRows.filter(s => s.active && (role === "head" || x.links.some(a => a.teacher_email === me && a.class_id === s.class_id && (a.subject_id === s.id || !a.subject_id))));
+  const classes = x.classRows.filter(c => c.active && allowed.some(s => s.class_id === c.id));
+  if (!classes.length) return box.append(card(null, emptyState("subjects", t("noSubjects"))));
+  if (!classes.some(c => String(c.id) === view.cls)) view.cls = String(classes[0].id);
+  const classId = Number(view.cls), subjects = allowed.filter(s => s.class_id === classId);
+  if (!subjects.some(s => String(s.id) === view.sub)) view.sub = String(subjects[0].id);
+  const subjectId = Number(view.sub);
+  const students = (await rows("students", "name")).filter(s => s.class_id === classId && s.active !== false);
+  const all = await rows("test_marks", "date", false, { eq: { class_id: classId, subject_id: subjectId } });
+  const id = m => m.date + "|" + m.title;
+  const tests = [...new Map(all.map(m => [id(m), m])).values()];
+  const old = tests.find(m => id(m) === view.test);
+  if (!old) view.test = "";
+  const key = [classId, subjectId, view.test].join("|");
+  if (!view.draft || view.draft.key !== key) view.draft = { key, title: "", date: today(), total: old ? String(Number(old.total)) : "", marks: {} };
+  const d = view.draft, saved = Object.fromEntries(all.filter(m => id(m) === view.test).map(m => [m.student_id, m]));
+  const field = (label, type, value, oninput, locked) => {
+    const el = h("input", { type, value, ariaLabel: label, disabled: guest || !!locked, dir: "auto" });
+    el.oninput = () => oninput(el.value);
+    return h("label", { className: "pick" }, h("small", { textContent: label }), el);
+  };
+  box.append(card(null, h("div", { className: "filters" },
+    chooser(view.cls, t("class_id"), classes.map(c => [String(c.id), c.name]), v => { view.cls = v; view.test = ""; draw(); }),
+    chooser(view.sub, t("subject_id"), subjects.map(s => [String(s.id), s.name]), v => { view.sub = v; view.test = ""; draw(); }),
+    chooser(view.test, t("test"), [["", t("newTest")], ...tests.map(m => [id(m), m.title + " — " + day(m.date)])], v => { view.test = v; view.draft = null; draw(); }))));
+  if (!students.length) return box.append(card(null, emptyState("students", t("noStudents"))));
+  const value = s => s.id in d.marks ? d.marks[s.id] : saved[s.id] ? String(Number(saved[s.id].obtained)) : "";
+  const list = students.map(s => {
+    const el = h("input", { type: "number", min: "0", step: "any", inputMode: "decimal", dir: "ltr", className: "score", value: value(s), disabled: guest, ariaLabel: t("obtained") + " " + s.name });
+    el.oninput = () => d.marks[s.id] = el.value;
+    return h("div", { className: "roll" }, h("div", { className: "who" }, avatar(s.name), h("b", { textContent: s.name, dir: "auto" })), el);
+  });
+  const error = h("p", { className: "error", role: "alert" });
+  const save = btn(t("saveMarks"), "primary", async () => {
+    const title = old ? old.title : d.title.trim(), date = old ? old.date : d.date, total = Number(d.total);
+    if (!title || !date || !(total > 0)) return error.textContent = t("testNeeds");
+    if (students.some(s => value(s) !== "" && !(Number(value(s)) >= 0 && Number(value(s)) <= total))) return error.textContent = t("badMarks");
+    const chosen = students.filter(s => value(s) !== "").map(s => ({ student_id: s.id, class_id: classId, subject_id: subjectId, title, date, total, obtained: Number(value(s)) }));
+    const cleared = students.filter(s => value(s) === "" && saved[s.id]).map(s => saved[s.id].id);
+    if (!chosen.length && !cleared.length) return error.textContent = t("noMarks");
+    save.disabled = true;
+    let failed = chosen.length ? (await client.from("test_marks").upsert(chosen, { onConflict: "student_id,subject_id,title,date" })).error : null;
+    for (const gone of cleared) failed = failed || (await client.from("test_marks").delete().eq("id", gone)).error;
+    toast(t(failed ? "saveError" : "saved"));
+    if (failed) save.disabled = false;
+    else { view.test = date + "|" + title; view.draft = null; draw(); }
+  }, "check");
+  save.disabled = guest;
+  box.append(card(null, h("div", { className: "filters" },
+    field(t("testName"), "text", old ? old.title : d.title, v => d.title = v, old),
+    field(t("date"), "date", old ? old.date : d.date, v => d.date = v, old),
+    field(t("total"), "number", d.total, v => d.total = v)), list, error, h("div", { className: "actions" },
+    old ? pdfButton("resultPdf", "result " + old.title, () => ({
+      title: t("marks") + " — " + old.title, subtitle: x.classes[classId] + "  •  " + x.subjects[subjectId] + "  •  " + day(old.date),
+      blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 3], [t("obtained"), 1.2], [t("total"), 1.2]],
+        rows: students.filter(s => saved[s.id]).map(s => [ltr(s.student_no), s.name, String(Number(saved[s.id].obtained)), String(Number(saved[s.id].total))]) }]
+    })) : null, save)));
+}
+
+// Class bell. The Android app sets phone alarms; an open page also beeps by itself.
+let bellLessons = [], sound = null;
+const rung = new Set();
+const bellList = (links, x) => [...links].filter(a => a.start_time).sort(byTime).map(a => ({ at: hm(a.start_time), name: lessonName(a, x).replace(/[|\n]/g, " ") }));
+function watchBell(x) { bellLessons = bellList(x.links.filter(a => a.teacher_email === user.email.toLowerCase()), x); }
+
+function bellControls(links, x) {
+  if (role !== "teacher" || guest) return null;
+  const data = bellList(links, x).map(l => l.at + "|" + l.name).join("\n");
+  if (!/Android/i.test(navigator.userAgent)) return h("p", { className: "hint", textContent: t("bellOpenOnly") });
+  let sent = "";
+  try { sent = localStorage.getItem("tqcBell") || ""; } catch (e) {}
+  const send = value => {
+    try { localStorage.setItem("tqcBell", value); } catch (e) {}
+    location.href = "intent://set?d=" + encodeURIComponent(value) + "#Intent;scheme=tqcbell;package=io.github.farizahmed116.tqc;end";
+    setTimeout(draw, 1500);
+  };
+  return h("div", { className: "bell" },
+    h("div", { className: "rowBtns" }, data ? btn(t("bellSet"), "primary", () => send(data)) : null, sent ? btn(t("bellOff"), "outline", () => send("")) : null),
+    h("p", { className: "hint", textContent: t(sent && sent !== data ? "bellChanged" : "bellHint") }));
+}
+
+// Two short beeps. Browsers allow sound only after the page has been touched once.
+addEventListener("pointerdown", () => {
+  try { sound = sound || new (window.AudioContext || window.webkitAudioContext)(); sound.resume(); } catch (e) {}
+});
+function beep() {
+  if (!sound) return;
+  for (const start of [0, .35]) {
+    const tone = sound.createOscillator(), volume = sound.createGain();
+    tone.frequency.value = 880; volume.gain.value = .25;
+    tone.connect(volume).connect(sound.destination);
+    tone.start(sound.currentTime + start); tone.stop(sound.currentTime + start + .2);
+  }
+}
+function ringIfDue() {
+  if (role !== "teacher" || guest) return;
+  const d = new Date(), now = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  for (const l of bellLessons) {
+    const key = today() + l.at + l.name;
+    if (l.at !== now || rung.has(key)) continue;
+    rung.add(key); beep();
+    if (navigator.vibrate) navigator.vibrate([200, 150, 200]);
+    toast(t("classNow") + " " + l.name);
+  }
+}
+setInterval(ringIfDue, 10000);

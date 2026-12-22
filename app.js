@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "1.9.0";
+const APP_VERSION = "2.0.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -44,9 +44,9 @@ applyLayout();
 
 // What each role can open. The database enforces the same rules.
 const PAGES = {
-  head: ["students","attendance","fees","teachers","classes","subjects","users","log","settings"],
+  head: ["students","attendance","marks","fees","teachers","classes","subjects","users","log","settings"],
   accountant: ["students","fees","settings"],
-  teacher: ["students","attendance","classes","subjects","settings"]
+  teacher: ["students","attendance","marks","classes","subjects","settings"]
 };
 const PER_PAGE = 25;
 
@@ -61,6 +61,7 @@ const ICONS = {
   log:"M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8",
   settings:"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2",
   menu:"M4 6h16M4 12h16M4 18h16", more:"M5 12h.01M12 12h.01M19 12h.01", search:"M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5",
+  marks:"M4 20h4L19 9l-4-4L4 16zM13 7l4 4M13 20h7",
   attendance:"M5 4h14v17H5zM9 2v4M15 2v4M8 14l3 3 5-6", fees:"M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01",
   download:"M12 3v12M7 11l5 5 5-5M4 21h16", plus:"M12 5v14M5 12h14", check:"M4 12l5 5L20 6", refresh:"M20 11a8 8 0 0 0-14-5l-2 2M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4"
 };
@@ -162,6 +163,7 @@ async function lookups() {
   x.subjectRows = role === "accountant" ? [] : await rows("subjects", "name"); x.subjects = byId(x.subjectRows);
   x.links = role === "accountant" ? [] : await rows("assignments", "id");
   x.users = role === "head" ? await rows("allowed_users", "email") : [];
+  if (role === "teacher" && !guest) watchBell(x);
   return x;
 }
 
@@ -236,14 +238,15 @@ function classChart(x, students) {
 
 const VIEWS = {
   attendance: box => attendanceView(box),
+  marks: box => marksView(box),
   fees: box => feesView(box),
 
   async home(box) {
     const x = await lookups(), students = await rows("students", "name");
+    box.append(h("div", { className: "banner" }, h("h2", { textContent: t("salam") + (lang === "ur" ? "، " : ", ") + $("who").textContent }),
+      h("p", { textContent: t(role) + "  •  " + new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) })));
     if (role === "teacher") {
       const mine = x.links.filter(a => guest ? true : a.teacher_email === user.email.toLowerCase());
-      box.append(h("div", { className: "banner" }, h("h2", { textContent: t("salam") + (lang === "ur" ? "، " : ", ") + $("who").textContent }),
-        h("p", { textContent: new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) })));
       box.append(await statCards([
         ["classes", t("assignedClasses"), x.classRows.filter(c => c.active).length],
         ["students", t("totalStudents"), await countOf("students")],
@@ -347,7 +350,7 @@ const VIEWS = {
         links.length ? h("div", { className: "chipsRow" }, h("small", { textContent: t("classTimes") }),
           [...links].sort(byTime).map(a => h("div", { className: "line" }, h("span", { textContent: lessonName(a, x), dir: "auto" }), h("bdi", { textContent: timeRange(a) })))) : null,
         canEdit() ? h("div", { className: "rowBtns" }, btn(t("edit"), "outline", () => go("teachers", { edit: u })),
-          links.length ? btn(t("setTimes"), "outline", () => go("teachers", { times: u.email })) : null) : null);
+          links.length ? btn(t("setTimes"), "outline", () => go("teachers", { times: u.email })) : null, deleteButton(u)) : null);
     })));
   },
 
@@ -391,7 +394,7 @@ const VIEWS = {
       off: u.active === false,
       cells: [h("div", { className: "who" }, avatar(userName(u)), h("span", {}, h("b", { textContent: userName(u) }), h("small", { textContent: u.email }))),
         h("bdi", { textContent: u.email }), badge(t(u.role), u.role === "head" ? "gold" : u.role === "accountant" ? "navy" : "ok"),
-        statusBadge(u.active), toggle(u), canEdit() ? btn(t("edit"), "outline", () => go("users", { edit: u })) : null]
+        statusBadge(u.active), toggle(u), canEdit() ? h("div", { className: "rowBtns" }, btn(t("edit"), "outline", () => go("users", { edit: u })), deleteButton(u)) : null]
     }))));
     list.classList.add("accounts");
     box.append(list);
@@ -416,11 +419,35 @@ const VIEWS = {
     }));
     box.append(h("div", { className: "panels" },
       card(t("settings"), line(t("institution"), h("bdi", { textContent: "TQC" })), line(t("language"), seg), line(t("viewMode"), modes), line(t("currency"), h("bdi", { textContent: "PKR" })),
-        btn(t("logout"), "outline", logout)),
+        btn(t("shareApp"), "primary", shareApp), btn(t("logout"), "outline", logout)),
       card(t("updateCenter"), h("div", { className: "state" }, icon("refresh"), h("b", { textContent: t("version") + " " + APP_VERSION }),
         btn(t("checkUpdate"), "primary", async () => { if (await isCurrent()) toast(t("upToDate")); })))));
   }
 };
+
+// Removes an account for good. Their class assignments go with it; past records stay.
+function deleteButton(u) {
+  if (user && u.email === user.email.toLowerCase()) return null;
+  return btn(t("deleteUser"), "danger", async () => {
+    if (!await ask(t("deleteTitle"), userName(u) + " — " + t("deleteText"), t("deleteUser"))) return;
+    const { data, error } = await client.from("allowed_users").delete().eq("email", u.email).select();
+    toast(t(error ? (/active head/.test(error.message) ? "lastHead" : "dbUpdate") : data.length ? "deleted" : "dbUpdate"));
+    draw();
+  });
+}
+
+async function shareApp() {
+  const link = location.origin + location.pathname;
+  const message = t("shareText") + "\n" + link + "\nAndroid APK: https://github.com/farizahmed116/TQC/releases/latest/download/TQC.apk";
+  menu(false);
+  try {
+    if (navigator.share) return await navigator.share({ title: "TQC", text: message });
+    await navigator.clipboard.writeText(message);
+    toast(t("copied"));
+  } catch (e) {
+    if (e.name !== "AbortError") prompt(t("shareApp"), link);
+  }
+}
 
 function subjectTable(x) {
   if (!x.subjectRows.length) return emptyState("subjects", t("empty"));
@@ -581,6 +608,8 @@ function render() {
   $("who").textContent = guest ? t("guest") : fullName || (user ? user.email.split("@")[0] : "");
   if (guest) $("role").textContent = t("head");
   $("meAvatar").textContent = Array.from($("who").textContent)[0] || "";
+  $("sideName").textContent = $("who").textContent;
+  $("sideRole").textContent = $("role").textContent;
   $("topSearch").placeholder = t("searchTop");
   $("topSearch").setAttribute("aria-label", t("searchTop"));
   $("layoutBtn").textContent = t(isApp() ? "toDesktop" : "toApp");
@@ -622,7 +651,7 @@ function loadScript(src) {
 }
 
 function toLogin(key = "") {
-  user = null; role = null; guest = false; msgKey = key; fullName = ""; view = { page: "home" };
+  user = null; role = null; bellLessons = []; guest = false; msgKey = key; fullName = ""; view = { page: "home" };
   if (channel) { client.removeChannel(channel); channel = null; }
   $("view").replaceChildren();
   render(); show("login");
@@ -687,6 +716,7 @@ $("loginBtn").onclick = () => client.auth.signInWithOAuth({
   options: { redirectTo: location.origin + location.pathname }
 });
 $("logoutBtn").onclick = logout;
+$("shareBtn").onclick = shareApp;
 $("layoutBtn").onclick = () => setLayout(isApp() ? "desktop" : "app");
 $("topSearch").onkeydown = e => {
   if (e.key !== "Enter") return;
