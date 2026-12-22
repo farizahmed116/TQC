@@ -273,7 +273,7 @@ const lessonName = (a, x) => [x.subjects[a.subject_id], x.classes[a.class_id]].f
 
 function todayClasses(links, x) {
   const d = new Date(), now = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-  return card(t("todayClasses"), bellControls(links, x), links.length ? [...links].sort(byTime).map(a => {
+  return card(t("todayClasses"), links.length ? [...links].sort(byTime).map(a => {
     const running = a.start_time && hm(a.start_time) <= now && now < hm(a.end_time);
     return h("div", { className: "line lesson" + (running ? " now" : "") },
       h("b", { textContent: lessonName(a, x), dir: "auto" }),
@@ -377,51 +377,3 @@ async function marksView(box) {
         rows: students.filter(s => saved[s.id]).map(s => [ltr(s.student_no), s.name, String(Number(saved[s.id].obtained)), String(Number(saved[s.id].total))]) }]
     })) : null, save)));
 }
-
-// Class bell. The Android app sets phone alarms; an open page also beeps by itself.
-let bellLessons = [], sound = null;
-const rung = new Set();
-const bellList = (links, x) => [...links].filter(a => a.start_time).sort(byTime).map(a => ({ at: hm(a.start_time), name: lessonName(a, x).replace(/[|\n]/g, " ") }));
-function watchBell(x) { bellLessons = bellList(x.links.filter(a => a.teacher_email === user.email.toLowerCase()), x); }
-
-function bellControls(links, x) {
-  if (role !== "teacher" || guest) return null;
-  const data = bellList(links, x).map(l => l.at + "|" + l.name).join("\n");
-  if (!/Android/i.test(navigator.userAgent)) return h("p", { className: "hint", textContent: t("bellOpenOnly") });
-  let sent = "";
-  try { sent = localStorage.getItem("tqcBell") || ""; } catch (e) {}
-  const send = value => {
-    try { localStorage.setItem("tqcBell", value); } catch (e) {}
-    location.href = "intent://set?d=" + encodeURIComponent(value) + "#Intent;scheme=tqcbell;package=io.github.farizahmed116.tqc;end";
-    setTimeout(draw, 1500);
-  };
-  return h("div", { className: "bell" },
-    h("div", { className: "rowBtns" }, data ? btn(t("bellSet"), "primary", () => send(data)) : null, sent ? btn(t("bellOff"), "outline", () => send("")) : null),
-    h("p", { className: "hint", textContent: t(sent && sent !== data ? "bellChanged" : "bellHint") }));
-}
-
-// Two short beeps. Browsers allow sound only after the page has been touched once.
-addEventListener("pointerdown", () => {
-  try { sound = sound || new (window.AudioContext || window.webkitAudioContext)(); sound.resume(); } catch (e) {}
-});
-function beep() {
-  if (!sound) return;
-  for (const start of [0, .35]) {
-    const tone = sound.createOscillator(), volume = sound.createGain();
-    tone.frequency.value = 880; volume.gain.value = .25;
-    tone.connect(volume).connect(sound.destination);
-    tone.start(sound.currentTime + start); tone.stop(sound.currentTime + start + .2);
-  }
-}
-function ringIfDue() {
-  if (role !== "teacher" || guest) return;
-  const d = new Date(), now = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-  for (const l of bellLessons) {
-    const key = today() + l.at + l.name;
-    if (l.at !== now || rung.has(key)) continue;
-    rung.add(key); beep();
-    if (navigator.vibrate) navigator.vibrate([200, 150, 200]);
-    toast(t("classNow") + " " + l.name);
-  }
-}
-setInterval(ringIfDue, 10000);

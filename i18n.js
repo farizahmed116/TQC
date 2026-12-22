@@ -23,7 +23,6 @@ const TEXT = {
     todayClasses:"آج کی کلاسیں", classTimes:"کلاس کے اوقات", setTimes:"اوقات مقرر کریں", startTime:"شروع کا وقت", endTime:"ختم ہونے کا وقت", noTime:"وقت مقرر نہیں", now:"ابھی", badTime:"ہر کلاس کا شروع اور ختم دونوں وقت لکھیں، اور ختم ہونے کا وقت بعد کا ہو۔", timeClash:"دو کلاسوں کے اوقات آپس میں ٹکرا رہے ہیں۔",
     marks:"نمبر", test:"ٹیسٹ", newTest:"+ نیا ٹیسٹ", testName:"ٹیسٹ کا نام", total:"کل نمبر", obtained:"حاصل کردہ نمبر", saveMarks:"نمبر محفوظ کریں", resultPdf:"نتیجہ PDF", noSubjects:"پہلے کلاس میں مضمون شامل کریں اور استاد کو دیں۔", testNeeds:"ٹیسٹ کا نام، تاریخ اور کل نمبر لکھیں۔", badMarks:"نمبر 0 سے کل نمبر تک ہونے چاہییں۔", noMarks:"پہلے نمبر لکھیں۔", test_marks:"ٹیسٹ نمبر",
     shareApp:"ایپ شیئر کریں", shareText:"TQC ایپ (صرف منظور شدہ ای میل سے لاگ اِن ہوگا):", copied:"لنک کاپی ہو گیا", deleteUser:"ڈیلیٹ", deleteTitle:"یہ صارف ڈیلیٹ کریں؟", deleteText:"یہ شخص لاگ اِن نہیں کر سکے گا اور اس کی کلاسیں ہٹ جائیں گی۔ پرانا ریکارڈ رہے گا۔", deleted:"صارف ڈیلیٹ ہو گیا",
-    bellSet:"🔔 کلاس کی گھنٹی لگائیں", bellOff:"گھنٹی بند کریں", bellHint:"ایک دفعہ دبائیں، پھر ہر کلاس کے وقت فون پر ٹو ٹو ہوگی (TQC کی نئی اینڈرائڈ ایپ ضروری ہے)۔", bellChanged:"اوقات بدل گئے ہیں، گھنٹی دوبارہ لگائیں۔", bellOpenOnly:"گھنٹی اس وقت بجے گی جب ایپ کھلی ہو۔", classNow:"کلاس کا وقت:",
     saveError:"محفوظ نہیں ہو سکا۔ شاید یہ پہلے سے موجود ہے۔", dbUpdate:"ڈیٹا نہیں کھل سکا۔ شاید ڈیٹابیس کی اپڈیٹ (SQL) باقی ہے۔",
     lastHead:"کم از کم ایک فعال ہیڈ ایڈمن ضروری ہے۔",
     INSERT:"شامل کیا", UPDATE:"تبدیل کیا", DELETE:"ہٹایا", allowed_users:"صارف"
@@ -52,7 +51,6 @@ const TEXT = {
     todayClasses:"Today's classes", classTimes:"Class times", setTimes:"Set times", startTime:"Start time", endTime:"End time", noTime:"Time not set", now:"Now", badTime:"Give both a start and an end time, with the end after the start.", timeClash:"Two of these class times overlap.",
     marks:"Marks", test:"Test", newTest:"+ New test", testName:"Test name", total:"Total marks", obtained:"Marks obtained", saveMarks:"Save marks", resultPdf:"Result PDF", noSubjects:"Add a subject to a class and assign it to the teacher first.", testNeeds:"Give the test name, date and total marks.", badMarks:"Marks must be between 0 and the total.", noMarks:"Enter some marks first.", test_marks:"Test marks",
     shareApp:"Share the app", shareText:"TQC app (only approved emails can sign in):", copied:"Link copied", deleteUser:"Delete", deleteTitle:"Delete this user?", deleteText:"This person will not be able to sign in and their classes are removed. Past records stay.", deleted:"User deleted",
-    bellSet:"🔔 Set the class bell", bellOff:"Turn the bell off", bellHint:"Tap once; your phone will then beep at every class time (needs the new TQC Android app).", bellChanged:"Class times changed. Set the bell again.", bellOpenOnly:"The bell sounds while the app is open.", classNow:"Class time:",
     saveError:"Could not save. It may already exist.", dbUpdate:"Could not load data. The database update (SQL) may still be needed.",
     lastHead:"At least one active Head Admin is required.",
     INSERT:"added", UPDATE:"changed", DELETE:"removed", allowed_users:"User"

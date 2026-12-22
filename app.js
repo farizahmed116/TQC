@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.0.0";
+const APP_VERSION = "2.0.1";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -163,7 +163,6 @@ async function lookups() {
   x.subjectRows = role === "accountant" ? [] : await rows("subjects", "name"); x.subjects = byId(x.subjectRows);
   x.links = role === "accountant" ? [] : await rows("assignments", "id");
   x.users = role === "head" ? await rows("allowed_users", "email") : [];
-  if (role === "teacher" && !guest) watchBell(x);
   return x;
 }
 
@@ -651,7 +650,7 @@ function loadScript(src) {
 }
 
 function toLogin(key = "") {
-  user = null; role = null; bellLessons = []; guest = false; msgKey = key; fullName = ""; view = { page: "home" };
+  user = null; role = null; guest = false; msgKey = key; fullName = ""; view = { page: "home" };
   if (channel) { client.removeChannel(channel); channel = null; }
   $("view").replaceChildren();
   render(); show("login");
