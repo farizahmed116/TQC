@@ -3,9 +3,9 @@ const DEMO = {
   classes: [{id:1,name:"Class 1",active:true},{id:2,name:"Class 2",active:true}],
   subjects: [{id:1,class_id:1,name:"Quran",active:true},{id:2,class_id:1,name:"Urdu",active:true},{id:3,class_id:2,name:"Math",active:true}],
   students: [
-    {id:1,student_no:"DEMO-001",name:"Sample Student A",father_name:"Sample Father A",class_id:1,active:true},
-    {id:2,student_no:"DEMO-002",name:"Sample Student B",father_name:"Sample Father B",class_id:1,active:true},
-    {id:3,student_no:"DEMO-003",name:"Sample Student C",father_name:"Sample Father C",class_id:2,active:true}
+    {id:1,student_no:"DEMO-001",name:"Sample Student A",father_name:"Sample Father A",class_id:1,guardian_phone:"05X XXX XXXX",admission_date:"2026-08-12",active:true},
+    {id:2,student_no:"DEMO-002",name:"Sample Student B",father_name:"Sample Father B",class_id:1,guardian_phone:"05X XXX XXXX",admission_date:"2026-08-12",active:true},
+    {id:3,student_no:"DEMO-003",name:"Sample Student C",father_name:"Sample Father C",class_id:2,guardian_phone:"05X XXX XXXX",admission_date:"2026-08-12",active:true}
   ],
   allowed_users: [
     {email:"head@example.com",full_name:"Sample Head",role:"head",active:true},

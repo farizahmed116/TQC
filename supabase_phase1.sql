@@ -39,6 +39,9 @@ create table if not exists public.students (
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
+alter table public.students add column if not exists date_of_birth date;
+alter table public.students add column if not exists admission_date date not null default current_date;
+alter table public.students add column if not exists guardian_name text not null default '';
 create table if not exists public.assignments (
   id bigint generated always as identity primary key,
   teacher_email text not null references public.allowed_users(email),
