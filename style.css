@@ -1,7 +1,10 @@
+@font-face{font-family:"Jameel Noori Nastaleeq";src:url(jameel.woff) format("woff");font-display:swap}
 :root{--navy:#0b2350;--green:#0f7a55;--gold:#d4a017;--bg:#f4f6f8}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:#14213d;text-align:center}
-html[lang=ur] body,html[lang=ur] button,html[lang=ur] input,html[lang=ur] select{font-family:"Noto Naskh Arabic",serif;line-height:1.8}
+html[lang=ur] body,html[lang=ur] button,html[lang=ur] input,html[lang=ur] select{font-family:"Jameel Noori Nastaleeq","Noto Naskh Arabic",serif;line-height:2}
+html[lang=ur] body{font-size:19px}
+html[lang=ur] button,html[lang=ur] input,html[lang=ur] select{font-size:19px}
 html[lang=en] body,html[lang=en] button,html[lang=en] input,html[lang=en] select{font-family:Inter,system-ui,sans-serif;line-height:1.5}
 header{display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;padding:12px 16px;border-bottom:4px solid var(--gold)}
 header img{border-radius:12px}
