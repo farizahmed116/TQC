@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14663a">
+<title>TQC سکول</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  body{font-family:sans-serif;margin:0;background:#f2f5f3;text-align:center}
+  header{background:#14663a;color:#fff;padding:20px}
+  h1{margin:0;font-size:24px}
+  section{padding:20px}
+  button{font-size:18px;padding:16px 20px;border:0;border-radius:12px;background:#14663a;color:#fff}
+  #menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+  #menu button{background:#fff;color:#111;padding:28px 8px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<header><h1>TQC سکول مینجمنٹ</h1></header>
+
+<section id="status">انتظار کریں…</section>
+
+<section id="update" hidden>
+  <h2>نئی اپڈیٹ آ گئی ہے</h2>
+  <p>ایپ استعمال کرنے کے لیے پہلے اپڈیٹ کریں۔</p>
+  <button id="updateBtn">اپڈیٹ کریں</button>
+</section>
+
+<section id="offline" hidden>
+  <p>اپڈیٹ چیک نہیں ہو سکی۔ انٹرنیٹ دیکھیں۔</p>
+  <button id="retryBtn">دوبارہ کوشش کریں</button>
+</section>
+
+<section id="login" hidden>
+  <p>صرف منظور شدہ ای میل سے لاگ اِن ہو سکتا ہے۔</p>
+  <button id="loginBtn">Google سے لاگ اِن کریں</button>
+  <p id="msg"></p>
+</section>
+
+<section id="app" hidden>
+  <p id="who"></p>
+  <div id="menu"></div>
+  <button id="logoutBtn">لاگ آؤٹ</button>
+</section>
+
+<script src="config.js"></script>
+<script>
+// Keep this equal to version.json. Change both on every release.
+const APP_VERSION = "1.0.0";
+
+const ROLES = {
+  head:       { label: "ہیڈ",        menu: ["طلبہ","اساتذہ","حاضری","فیس","نتائج","اعلانات"] },
+  teacher:    { label: "ٹیچر",       menu: ["طلبہ","نتائج","اعلانات"] },
+  attendance: { label: "حاضری والا", menu: ["حاضری","اعلانات"] }
+};
+
+const $ = id => document.getElementById(id);
+const SCREENS = ["status","update","offline","login","app"];
+let screen = "status", latest = APP_VERSION, client = null;
+
+function show(name) {
+  screen = name;
+  SCREENS.forEach(s => $(s).hidden = s !== name);
+}
+
+async function isCurrent() {
+  try {
+    const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    latest = (await res.json()).version;
+  } catch (e) { show("offline"); return false; }
+  if (latest !== APP_VERSION) { show("update"); return false; }
+  return true;
+}
+
+function loadScript(src) {
+  return new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = ok; s.onerror = fail;
+    document.head.appendChild(s);
+  });
+}
+
+async function start() {
+  show("status");
+  if (!await isCurrent()) return;
+  if (!CONFIG.url || !CONFIG.key) {
+    show("login");
+    $("loginBtn").disabled = true;
+    $("msg").textContent = "لاگ اِن ابھی سیٹ نہیں ہوا۔";
+    return;
+  }
+  try {
+    if (!client) {
+      await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+      client = supabase.createClient(CONFIG.url, CONFIG.key);
+    }
+    const { data: { session } } = await client.auth.getSession();
+    if (!session) { show("login"); return; }
+    const email = session.user.email.toLowerCase();
+    const { data, error } = await client.from("allowed_users")
+      .select("role").eq("email", email).maybeSingle();
+    if (error) throw error;
+    if (!data || !ROLES[data.role]) {
+      await client.auth.signOut();
+      show("login");
+      $("msg").textContent = "اس ای میل کو اجازت نہیں ہے۔";
+      return;
+    }
+    const role = ROLES[data.role];
+    $("who").textContent = role.label + " — " + email;
+    $("menu").replaceChildren(...role.menu.map(name => {
+      const b = document.createElement("button");
+      b.textContent = name;
+      b.onclick = () => alert("یہ حصہ ابھی بن رہا ہے۔");
+      return b;
+    }));
+    if (await isCurrent()) show("app");
+  } catch (e) {
+    show("login");
+    $("msg").textContent = "مسئلہ ہوا، دوبارہ کوشش کریں۔";
+  }
+}
+
+$("updateBtn").onclick = () => location.replace(location.pathname + "?v=" + encodeURIComponent(latest) + "&t=" + Date.now());
+$("retryBtn").onclick = start;
+$("loginBtn").onclick = () => client.auth.signInWithOAuth({
+  provider: "google",
+  options: { redirectTo: location.origin + location.pathname }
+});
+$("logoutBtn").onclick = async () => { await client.auth.signOut(); start(); };
+
+// Re-check when the app comes back to the screen, and every 5 minutes.
+async function recheck() {
+  if (screen === "app" || screen === "login") await isCurrent();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) recheck(); });
+setInterval(recheck, 5 * 60 * 1000);
+
+start();
+</script>
+</body>
+</html>
