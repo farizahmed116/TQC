@@ -1,0 +1,259 @@
+// Attendance and fees.
+const money = n => ltr("PKR " + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }));
+const pad2 = n => String(n).padStart(2, "0");
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); };
+const thisMonth = () => today().slice(0, 7);
+const monthName = m => new Date(m.slice(0, 7) + "-15").toLocaleDateString(locale(), { month: "long", year: "numeric" });
+const monthEnd = m => m + "-" + pad2(new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate());
+const canMoney = () => (role === "head" || role === "accountant") && !guest;
+const balance = i => Math.round((Number(i.amount) - Number(i.paid)) * 100) / 100;
+const feeState = i => balance(i) <= 0 ? "paid" : Number(i.paid) > 0 ? "partial" : "unpaid";
+const feeBadge = i => badge(t(feeState(i)), { paid: "ok", partial: "gold", unpaid: "bad" }[feeState(i)]);
+const feeTitle = i => i.title || t("monthlyFee");
+const picker = (type, value, label, onchange) => {
+  const el = h("input", { type, value, ariaLabel: label });
+  el.onchange = () => onchange(el.value);
+  return h("label", { className: "pick" }, h("small", { textContent: label }), el);
+};
+const chooser = (value, label, options, onchange) => {
+  const el = h("select", { ariaLabel: label }, options.map(([v, textContent]) => h("option", { value: v, textContent })));
+  el.value = value;
+  el.onchange = () => onchange(el.value);
+  return h("label", { className: "pick" }, h("small", { textContent: label }), el);
+};
+const statLine = list => h("div", { className: "stats" }, list.map(([cls, iconName, label, value]) =>
+  h("div", { className: "stat " + cls }, h("i", {}, icon(iconName)), h("span", {}, h("small", { textContent: label }), h("b", { textContent: value })))));
+
+function countMarks(marks) {
+  const n = { present: 0, absent: 0, late: 0 };
+  for (const m of marks) n[m.status]++;
+  return n;
+}
+
+async function attendanceView(box) {
+  const x = await lookups(), classes = x.classRows.filter(c => c.active);
+  if (!classes.length) return box.append(card(null, emptyState("classes", t("empty"))));
+  if (!classes.some(c => String(c.id) === view.cls)) view.cls = String(classes[0].id);
+  view.tab = view.tab || "mark"; view.date = view.date || today(); view.month = view.month || thisMonth();
+  const classId = Number(view.cls), className = x.classes[classId];
+  const students = (await rows("students", "name")).filter(s => s.class_id === classId && s.active !== false);
+  const tab = (key, label) => {
+    const b = h("button", { type: "button", className: "chip", textContent: t(label), onclick: () => { view.tab = key; draw(); } });
+    b.setAttribute("aria-pressed", view.tab === key);
+    return b;
+  };
+  const classPick = chooser(view.cls, t("class_id"), classes.map(c => [String(c.id), c.name]), v => { view.cls = v; view.draft = null; draw(); });
+  box.append(h("div", { className: "chips" }, tab("mark", "takeAttendance"), tab("month", "monthlyReport")));
+
+  if (view.tab === "mark") {
+    const saved = await rows("attendance", "id", true, { eq: { class_id: classId, date: view.date } });
+    const key = classId + "|" + view.date;
+    // The unsaved choices are kept here, so a live update cannot wipe them.
+    if (!view.draft || view.draft.key !== key) view.draft = { key, marks: {} };
+    const marks = { ...Object.fromEntries(saved.map(m => [m.student_id, m.status])), ...view.draft.marks };
+    box.append(card(null, h("div", { className: "filters" }, classPick,
+      picker("date", view.date, t("date"), v => { view.date = v > today() || !v ? today() : v; view.draft = null; draw(); }))));
+    if (!students.length) return box.append(card(null, emptyState("students", t("noStudents"))));
+    const tally = h("small");
+    const count = () => {
+      const n = countMarks(students.filter(s => marks[s.id]).map(s => ({ status: marks[s.id] })));
+      tally.textContent = ["present", "absent", "late"].map(k => t(k) + ": " + n[k]).join("   ");
+    };
+    const list = h("div", {}, students.map(s => {
+      const buttons = ["present", "absent", "late"].map(status => {
+        const b = h("button", { type: "button", className: "mark " + status, textContent: t(status), disabled: guest });
+        b.setAttribute("aria-pressed", marks[s.id] === status);
+        b.onclick = () => {
+          marks[s.id] = view.draft.marks[s.id] = status;
+          buttons.forEach(o => o.setAttribute("aria-pressed", o === b));
+          count();
+        };
+        return b;
+      });
+      return h("div", { className: "roll" }, h("div", { className: "who" }, avatar(s.name), h("b", { textContent: s.name, dir: "auto" })), h("div", { className: "marks" }, buttons));
+    }));
+    const save = btn(t("saveAttendance"), "primary", async () => {
+      const chosen = students.filter(s => marks[s.id]).map(s => ({ student_id: s.id, class_id: classId, date: view.date, status: marks[s.id] }));
+      if (!chosen.length) return toast(t("nothingMarked"));
+      save.disabled = true;
+      const { error } = await client.from("attendance").upsert(chosen, { onConflict: "student_id,class_id,date" });
+      toast(t(error ? "saveError" : "saved"));
+      if (error) save.disabled = false;
+      else { view.draft = null; draw(); }
+    }, "check");
+    save.disabled = guest;
+    count();
+    box.append(card(null,
+      h("div", { className: "rollHead" }, tally, btn(t("allPresent"), "outline", () => { for (const s of students) if (!marks[s.id]) view.draft.marks[s.id] = "present"; draw(); })),
+      list, h("div", { className: "actions" }, save)));
+    return;
+  }
+
+  const month = view.month;
+  const all = await rows("attendance", "id", true, { eq: { class_id: classId }, gte: { date: month + "-01" }, lte: { date: monthEnd(month) } });
+  const table_ = students.map(s => {
+    const n = countMarks(all.filter(m => m.student_id === s.id));
+    return { s, n, days: n.present + n.absent + n.late };
+  });
+  const headings = [t("student"), t("present"), t("absent"), t("late"), t("markedDays")];
+  box.append(card(null, h("div", { className: "filters" }, classPick,
+    picker("month", month, t("month"), v => { view.month = /^\d{4}-\d{2}$/.test(v) ? v : thisMonth(); draw(); }),
+    pdfButton("downloadPdf", "attendance " + className + " " + month, () => ({
+      title: t("monthlyReport"), subtitle: t("class_id") + ": " + className + "  •  " + monthName(month),
+      blocks: [{ type: "table", columns: [[t("student_no"), 2], [t("student"), 3.5], [t("present"), 1.4], [t("absent"), 1.4], [t("late"), 1.4], [t("markedDays"), 1.6]],
+        rows: table_.map(r => [ltr(r.s.student_no), r.s.name, r.n.present, r.n.absent, r.n.late, r.days]) },
+        { type: "sign", labels: [t("teacher"), t("head")] }]
+    }), "primary"))));
+  box.append(card(null, students.length ? table(headings, table_.map(r => ({
+    cells: [h("b", { textContent: r.s.name }), String(r.n.present), String(r.n.absent), String(r.n.late), String(r.days)]
+  }))) : emptyState("students", t("noStudents"))));
+}
+
+// Documents for one invoice and one receipt.
+function invoiceDoc(i, s, x, payments) {
+  return {
+    title: t("invoice"), subtitle: ltr(i.invoice_no) + "  •  " + monthName(i.month),
+    blocks: [
+      { type: "pairs", items: [[t("student"), s.name], [t("student_no"), ltr(s.student_no)], [t("father_name"), s.father_name], [t("class_id"), x.classes[s.class_id]],
+        [t("issued"), day(i.created_at)], [t("due_date"), i.due_date ? day(i.due_date) : ""], [t("status"), t(feeState(i))]] },
+      { type: "table", columns: [[t("description"), 3], [t("amount"), 1]], rows: [[feeTitle(i) + " — " + monthName(i.month), money(i.amount)]] },
+      ...(payments.length ? [{ type: "table", title: t("payments"), columns: [[t("receipt_no"), 2], [t("paid_on"), 2], [t("method"), 2], [t("amount"), 2]],
+        rows: payments.map(p => [ltr(p.receipt_no), day(p.paid_on), t(p.method), money(p.amount)]) }] : []),
+      { type: "totals", items: [[t("amount"), money(i.amount)], [t("paid"), money(i.paid)], [t("balance"), money(balance(i))]] },
+      { type: "sign", labels: [t("receivedBy"), t("head")] }
+    ]
+  };
+}
+function receiptDoc(p, i, s, x) {
+  return {
+    title: t("receipt"), subtitle: ltr(p.receipt_no) + "  •  " + day(p.paid_on),
+    blocks: [
+      { type: "pairs", items: [[t("student"), s.name], [t("student_no"), ltr(s.student_no)], [t("father_name"), s.father_name], [t("class_id"), x.classes[s.class_id]],
+        [t("invoice"), ltr(i.invoice_no)], [t("description"), feeTitle(i) + " — " + monthName(i.month)], [t("method"), t(p.method)], [t("receivedBy"), p.received_by ? ltr(p.received_by) : ""]] },
+      { type: "totals", items: [[t("received"), money(p.amount)]] },
+      { type: "sign", labels: [t("receivedBy"), t("guardian")] }
+    ]
+  };
+}
+
+async function remove(name, id) {
+  if (!await ask(t("cancelTitle"), t("cancelText"), t("cancelRecord"))) return false;
+  const { error } = await client.from(name).delete().eq("id", id);
+  toast(t(error ? "saveError" : "saved"));
+  return !error;
+}
+
+async function invoiceView(box, x, students) {
+  const i = (await rows("fee_invoices", "id", true, { eq: { id: view.id } }))[0];
+  if (!i) return go("fees", { month: view.month });
+  const s = students.find(st => st.id === i.student_id);
+  const payments = await rows("fee_payments", "id", true, { eq: { invoice_id: i.id } });
+  const line = (label, value) => h("div", { className: "line" }, h("span", { textContent: label }), h("b", { textContent: value || "—", dir: "auto" }));
+  box.append(h("div", { className: "toolbar" }, btn(t("back"), "outline", () => go("fees", { month: view.month })),
+    pdfButton("invoicePdf", "invoice " + i.invoice_no, () => invoiceDoc(i, s, x, payments), "primary")));
+  const info = card(t("invoice") + " " + i.invoice_no, line(t("student"), s.name), line(t("class_id"), x.classes[s.class_id]), line(t("description"), feeTitle(i)),
+    line(t("month"), monthName(i.month)), line(t("due_date"), i.due_date ? day(i.due_date) : ""), line(t("amount"), money(i.amount)),
+    line(t("paid"), money(i.paid)), line(t("balance"), money(balance(i))), line(t("status"), t(feeState(i))),
+    role === "head" && !guest && Number(i.paid) === 0 ? btn(t("cancelInvoice"), "outline", async () => { if (await remove("fee_invoices", i.id)) go("fees", { month: view.month }); }) : null);
+  const side = h("div");
+  if (balance(i) > 0 && canMoney()) {
+    const form = h("div");
+    formView(form, [["details", [["amount", "number", true], ["paid_on", "date", true], ["method", "select", true, ["cash", "bank", "online"].map(m => [m, t(m)])]]]],
+      { amount: balance(i), paid_on: today(), method: "cash" },
+      async values => {
+        if (!(values.amount > 0) || values.amount > balance(i)) return { message: "balance" };
+        return (await client.from("fee_payments").insert({ ...values, invoice_id: i.id })).error;
+      }, () => draw());
+    side.append(h("h3", { textContent: t("collectFee") }), form);
+  }
+  side.append(card(t("payments"), payments.length ? payments.map(p => h("div", { className: "line" },
+    h("div", {}, h("b", { textContent: money(p.amount) }), h("small", { className: "block", textContent: [ltr(p.receipt_no), day(p.paid_on), t(p.method)].join(" · ") })),
+    h("span", { className: "rowBtns" }, pdfButton("receipt", "receipt " + p.receipt_no, () => receiptDoc(p, i, s, x)),
+      role === "head" && !guest ? btn(t("cancelRecord"), "outline", async () => { if (await remove("fee_payments", p.id)) draw(); }) : null)))
+    : emptyState("fees", t("noPayments"))));
+  box.append(h("div", { className: "panels" }, info, side));
+}
+
+async function issueFees(box, x, students) {
+  const month = view.month;
+  box.append(h("h3", { textContent: t("issueFees") + " — " + monthName(month) }));
+  formView(box, [["details", [
+    ["cls", "select", false, x.classRows.filter(c => c.active).map(c => [c.id, c.name])],
+    ["fee_title", "text"], ["amount", "number", true], ["due_date", "date"]]]], {},
+    async values => {
+      const existing = await rows("fee_invoices", "id", true, { eq: { month: month + "-01" } });
+      const has = new Set(existing.filter(i => i.title === values.fee_title).map(i => i.student_id));
+      const cls = Number(values.cls) || null;
+      const list = students.filter(s => s.active !== false && (!cls || s.class_id === cls) && !has.has(s.id))
+        .map(s => ({ student_id: s.id, month: month + "-01", title: values.fee_title, amount: values.amount, due_date: values.due_date }));
+      if (!(values.amount > 0)) return { message: "amount" };
+      if (!list.length) return { message: "none" };
+      return (await client.from("fee_invoices").insert(list)).error;
+    }, () => go("fees", { month }));
+  box.append(h("p", { textContent: t("issueHint") }));
+}
+
+async function feesView(box) {
+  view.month = view.month || thisMonth(); view.cls = view.cls || ""; view.status = view.status || "";
+  const x = await lookups(), students = await rows("students", "name");
+  if (view.issue) return issueFees(box, x, students);
+  if (view.id != null) return invoiceView(box, x, students);
+  const month = view.month;
+  const byStudent = Object.fromEntries(students.map(s => [s.id, s]));
+  const invoices = (await rows("fee_invoices", "id", true, { eq: { month: month + "-01" } }))
+    .filter(i => byStudent[i.student_id] && (!view.cls || String(byStudent[i.student_id].class_id) === view.cls))
+    .sort((a, b) => byStudent[a.student_id].name.localeCompare(byStudent[b.student_id].name));
+  const sum = (list, f) => list.reduce((n, i) => n + Number(f(i)), 0);
+  const scope = (view.cls ? x.classes[view.cls] : t("allClasses")) + "  •  " + monthName(month);
+  const report = (label, name, list) => pdfButton(label, name + " " + month, () => ({
+    title: t(label), subtitle: scope, landscape: true,
+    blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 2], [t("class_id"), 1.2], [t("guardian_phone"), 1.7], [t("invoice"), 1.3], [t("amount"), 1.3], [t("paid"), 1.3], [t("balance"), 1.3]],
+      rows: list.map(i => { const s = byStudent[i.student_id]; return [ltr(s.student_no), s.name, x.classes[s.class_id], s.guardian_phone && ltr(s.guardian_phone), ltr(i.invoice_no), money(i.amount), money(i.paid), money(balance(i))]; }) },
+      { type: "totals", items: [[t("amount"), money(sum(list, i => i.amount))], [t("paid"), money(sum(list, i => i.paid))], [t("balance"), money(sum(list, balance))]] }]
+  }));
+
+  box.append(h("div", { className: "toolbar" },
+    report("paidList", "paid fees", invoices.filter(i => feeState(i) === "paid")),
+    report("unpaidList", "unpaid fees", invoices.filter(i => feeState(i) !== "paid")),
+    canMoney() ? btn(t("issueFees"), "primary", () => go("fees", { issue: true, month }), "plus") : null));
+  box.append(statLine([["classes", "fees", t("billed"), money(sum(invoices, i => i.amount))], ["students", "check", t("collected"), money(sum(invoices, i => i.paid))], ["users", "log", t("balance"), money(sum(invoices, balance))]]));
+  const shown = invoices.filter(i => !view.status || feeState(i) === view.status);
+  box.append(card(null, h("div", { className: "filters" },
+    picker("month", month, t("month"), v => { view.month = /^\d{4}-\d{2}$/.test(v) ? v : thisMonth(); draw(); }),
+    chooser(view.cls, t("class_id"), [["", t("allClasses")], ...x.classRows.map(c => [String(c.id), c.name])], v => { view.cls = v; draw(); }),
+    chooser(view.status, t("status"), [["", t("allStatus")], ...["paid", "partial", "unpaid"].map(k => [k, t(k)])], v => { view.status = v; draw(); })),
+    shown.length ? h("div", {}, shown.map(i => {
+      const s = byStudent[i.student_id];
+      return h("button", { type: "button", className: "fee", onclick: () => go("fees", { id: i.id, month }) }, avatar(s.name),
+        h("span", { className: "grow" }, h("b", { textContent: s.name, dir: "auto" }), h("small", { textContent: [x.classes[s.class_id], ltr(i.invoice_no), feeTitle(i)].filter(Boolean).join(" · ") })),
+        h("span", { className: "end" }, h("b", { textContent: money(balance(i) > 0 ? balance(i) : i.amount) }), feeBadge(i)));
+    })) : emptyState("fees", t("noInvoices"))));
+}
+
+// Fee and attendance history on a student's page, plus the downloadable form.
+async function studentExtras(box, r, x, toolbar) {
+  const money_ = role === "head" || role === "accountant", marks_ = role === "head" || role === "teacher";
+  let invoices = [], marks = [], failed = false;
+  try {
+    if (money_) invoices = await rows("fee_invoices", "id", true, { eq: { student_id: r.id } });
+    if (marks_) marks = await rows("attendance", "id", true, { eq: { student_id: r.id } });
+  } catch (e) { failed = true; }
+  const n = countMarks(marks);
+  if (failed) box.append(card(null, emptyState("refresh", t("dbUpdate"))));
+  if (marks_) box.append(card(t("attendance"), statLine(["present", "absent", "late"].map(k => [k, "attendance", t(k), n[k]]))));
+  if (money_) box.append(card(t("fees"), invoices.length ? invoices.map(i => h("button", { type: "button", className: "fee", onclick: () => go("fees", { id: i.id, month: i.month.slice(0, 7) }) },
+    h("span", { className: "grow" }, h("b", { textContent: monthName(i.month) }), h("small", { textContent: ltr(i.invoice_no) + " · " + feeTitle(i) })),
+    h("span", { className: "end" }, h("b", { textContent: money(i.amount) }), feeBadge(i)))) : emptyState("fees", t("noInvoices"))));
+  toolbar.append(pdfButton("studentForm", "student " + r.student_no, () => ({
+    title: t("studentForm"), subtitle: ltr(r.student_no) + "  •  " + r.name,
+    blocks: [
+      { type: "pairs", title: t("personal"), items: [[t("name"), r.name], [t("father_name"), r.father_name], [t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""]] },
+      { type: "pairs", title: t("enrolment"), items: [[t("student_no"), ltr(r.student_no)], [t("class_id"), x.classes[r.class_id]], [t("admission_date"), r.admission_date ? day(r.admission_date) : ""], [t("status"), t(r.active === false ? "inactive" : "active")]] },
+      { type: "pairs", title: t("guardian"), items: [[t("guardian_name"), r.guardian_name], [t("guardian_phone"), r.guardian_phone && ltr(r.guardian_phone)], [t("address"), r.address]] },
+      ...(marks_ && !failed ? [{ type: "pairs", title: t("attendance"), items: ["present", "absent", "late"].map(k => [t(k), String(n[k])]) }] : []),
+      ...(money_ && !failed ? [{ type: "table", title: t("fees"), columns: [[t("month"), 2], [t("invoice"), 2], [t("amount"), 1.5], [t("paid"), 1.5], [t("balance"), 1.5]],
+        rows: invoices.map(i => [monthName(i.month), ltr(i.invoice_no), money(i.amount), money(i.paid), money(balance(i))]) }] : []),
+      { type: "sign", labels: [t("guardian"), t("head")] }
+    ]
+  })));
+}

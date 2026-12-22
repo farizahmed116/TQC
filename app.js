@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "1.7.1";
+const APP_VERSION = "1.8.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -44,9 +44,9 @@ applyLayout();
 
 // What each role can open. The database enforces the same rules.
 const PAGES = {
-  head: ["students","teachers","classes","subjects","users","log","settings"],
-  accountant: ["students","settings"],
-  teacher: ["students","classes","subjects","settings"]
+  head: ["students","attendance","fees","teachers","classes","subjects","users","log","settings"],
+  accountant: ["students","fees","settings"],
+  teacher: ["students","attendance","classes","subjects","settings"]
 };
 const PER_PAGE = 25;
 
@@ -61,7 +61,8 @@ const ICONS = {
   log:"M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8",
   settings:"M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2",
   menu:"M4 6h16M4 12h16M4 18h16", more:"M5 12h.01M12 12h.01M19 12h.01", search:"M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5",
-  plus:"M12 5v14M5 12h14", check:"M4 12l5 5L20 6", refresh:"M20 11a8 8 0 0 0-14-5l-2 2M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4"
+  attendance:"M5 4h14v17H5zM9 2v4M15 2v4M8 14l3 3 5-6", fees:"M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01",
+  download:"M12 3v12M7 11l5 5 5-5M4 21h16", plus:"M12 5v14M5 12h14", check:"M4 12l5 5L20 6", refresh:"M20 11a8 8 0 0 0-14-5l-2 2M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4"
 };
 
 const text = v => v == null ? "" : String(v);
@@ -122,16 +123,26 @@ function ask(title, message, okLabel) {
   });
 }
 function toast(message) {
+  document.querySelectorAll(".toast").forEach(x => x.remove());
   const el = h("div", { className: "toast", role: "status" }, icon("check"), h("span", { textContent: message }));
   document.body.append(el);
   setTimeout(() => el.remove(), 3000);
 }
 
-async function rows(name, order, ascending = true, limit = 1000) {
-  if (guest) return DEMO[name];
-  const { data, error } = await client.from(name).select("*").order(order, { ascending }).limit(limit);
-  if (error) throw error;
-  return data;
+// The database returns at most 1000 rows at a time, so long lists are read in pages.
+async function rows(name, order, ascending = true, where = {}, limit = 0) {
+  if (guest) return DEMO[name].filter(r => Object.entries(where).every(([op, cols]) =>
+    Object.entries(cols).every(([k, v]) => op === "eq" ? r[k] === v : op === "gte" ? r[k] >= v : r[k] <= v)));
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    let q = client.from(name).select("*");
+    for (const [op, cols] of Object.entries(where)) for (const [k, v] of Object.entries(cols)) q = q[op](k, v);
+    q = q.order(order, { ascending });
+    const { data, error } = await (limit ? q.limit(limit) : q.range(from, from + 999));
+    if (error) throw error;
+    all.push(...data);
+    if (limit || data.length < 1000) return all;
+  }
 }
 
 // Number of active records, counted by the database so large lists stay cheap.
@@ -171,7 +182,7 @@ function drawNav() {
   const item = (page, cls) => h("button", { type: "button", className: cls + (view.page === page ? " on" : ""), onclick: () => go(page) },
     icon(page), h("span", { textContent: t(page === "home" ? "dashboard" : page) }));
   $("nav").replaceChildren(...["home", ...PAGES[role]].map(p => item(p, "navItem")));
-  const main = ["home", ...PAGES[role].filter(p => p !== "settings").slice(0, 3)];
+  const main = ["home", ...(role === "head" ? ["students","attendance","fees"] : PAGES[role].filter(p => p !== "settings").slice(0, 3))];
   $("tabs").replaceChildren(...main.map(p => item(p, "tab")), h("button", { type: "button", className: "tab", onclick: () => menu(true) }, icon("more"), h("span", { textContent: t("more") })));
   $("pageTitle").textContent = pageTitle();
 }
@@ -191,13 +202,13 @@ async function draw(fresh) {
 function logLine(r) {
   const d = r.new_data || r.old_data || {};
   return {
-    what: [t(r.table_name), d.name || d.full_name || d.email || d.teacher_email, t(r.action)].filter(Boolean).join(" · "),
+    what: [t(r.table_name), d.invoice_no || d.receipt_no || d.name || d.full_name || d.email || d.teacher_email, t(r.action)].filter(Boolean).join(" · "),
     by: text(r.user_email), at: new Date(r.at).toLocaleString(locale())
   };
 }
 const logRow = r => {
   const line = logLine(r);
-  const name = r.table_name === "allowed_users" || r.table_name === "assignments" ? "teachers" : r.table_name;
+  const name = { allowed_users: "teachers", assignments: "teachers", fee_invoices: "fees", fee_payments: "fees" }[r.table_name] || r.table_name;
   return h("div", { className: "act" }, h("i", {}, icon(ICONS[name] ? name : "log")),
     h("div", {}, h("b", { textContent: line.what }), h("small", { textContent: line.by })), h("time", { textContent: line.at }));
 };
@@ -224,6 +235,9 @@ function classChart(x, students) {
 }
 
 const VIEWS = {
+  attendance: box => attendanceView(box),
+  fees: box => feesView(box),
+
   async home(box) {
     const x = await lookups(), students = await rows("students", "name");
     if (role === "teacher") {
@@ -249,10 +263,21 @@ const VIEWS = {
     box.append(stats);
     const panels = h("div", { className: "panels" }, classChart(x, students));
     if (role === "head") {
-      const recent = (await rows("activity_log", "id", false, 5)).slice(0, 5);
+      const recent = (await rows("activity_log", "id", false, {}, 5)).slice(0, 5);
       panels.append(card(t("recent"), recent.length ? recent.map(logRow) : emptyState("log", t("empty"))));
     }
     box.append(panels);
+    if (role !== "teacher") {
+      try {
+        const month = thisMonth(), list = await rows("fee_invoices", "id", true, { eq: { month: month + "-01" } });
+        const sum = f => money(list.reduce((total, i) => total + Number(f(i)), 0));
+        const line = (label, value) => h("div", { className: "line" }, h("span", { textContent: label }), h("b", { textContent: value }));
+        box.append(card(t("fees") + " — " + monthName(month), line(t("billed"), sum(i => i.amount)), line(t("collected"), sum(i => i.paid)), line(t("balance"), sum(balance)),
+          btn(t("fees"), "outline", () => go("fees"))));
+      } catch (e) {
+        box.append(card(t("fees"), emptyState("refresh", t("dbUpdate"))));
+      }
+    }
   },
 
   async students(box) {
@@ -260,12 +285,20 @@ const VIEWS = {
     if (view.id != null) return studentProfile(box);
     const x = await lookups(), data = await rows("students", "name");
     const add = () => go("students", { edit: {} });
-    if (canEdit()) box.append(h("div", { className: "toolbar" }, btn(t("addStudent"), "primary wide", add, "plus"), h("button", { type: "button", className: "fab", onclick: add, ariaLabel: t("addStudent") }, icon("plus"))));
     view.query = view.query || ""; view.cls = view.cls || ""; view.status = view.status || ""; view.sort = view.sort || "name"; view.n = view.n || 1;
     const list = h("div");
+    let found = [];
+    box.append(h("div", { className: "toolbar" },
+      pdfButton("downloadList", () => "students " + (x.classes[view.cls] || ""), () => ({
+        title: t("students"), subtitle: (x.classes[view.cls] || t("allClasses")) + "  •  " + t("students") + ": " + found.length, landscape: true,
+        blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("name"), 1.8], [t("father_name"), 1.8], [t("class_id"), 1], [t("date_of_birth"), 1.3], [t("admission_date"), 1.3], [t("guardian_name"), 1.5], [t("guardian_phone"), 1.6], [t("address"), 2], [t("status"), .8]],
+          rows: found.map(r => [ltr(r.student_no), r.name, r.father_name, x.classes[r.class_id], r.date_of_birth && day(r.date_of_birth), r.admission_date && day(r.admission_date), r.guardian_name, r.guardian_phone && ltr(r.guardian_phone), r.address, t(r.active === false ? "inactive" : "active")]) }]
+      })),
+      canEdit() ? btn(t("addStudent"), "primary wide", add, "plus") : null),
+      canEdit() ? h("button", { type: "button", className: "fab", onclick: add, ariaLabel: t("addStudent") }, icon("plus")) : "");
     const fill = () => {
       const q = view.query.trim().toLowerCase();
-      const found = data.filter(r => [r.name, r.student_no, r.father_name].join(" ").toLowerCase().includes(q)
+      found = data.filter(r => [r.name, r.student_no, r.father_name].join(" ").toLowerCase().includes(q)
         && (!view.cls || String(r.class_id) === view.cls)
         && (!view.status || (view.status === "active") === (r.active !== false)))
         .sort((a, b) => text(a[view.sort]).localeCompare(text(b[view.sort])));
@@ -360,7 +393,7 @@ const VIEWS = {
   },
 
   async log(box) {
-    const data = await rows("activity_log", "id", false, 100);
+    const data = await rows("activity_log", "id", false, {}, 100);
     box.append(card(null, data.length ? data.map(logRow) : emptyState("log", t("empty"))));
   },
 
@@ -377,7 +410,7 @@ const VIEWS = {
       return b;
     }));
     box.append(h("div", { className: "panels" },
-      card(t("settings"), line(t("institution"), h("bdi", { textContent: "Taleem Quality Center" })), line(t("language"), seg), line(t("viewMode"), modes), line(t("currency"), h("b", { textContent: "SAR" })),
+      card(t("settings"), line(t("institution"), h("bdi", { textContent: "Taleem Quality Center" })), line(t("language"), seg), line(t("viewMode"), modes), line(t("currency"), h("bdi", { textContent: "PKR" })),
         btn(t("logout"), "outline", logout)),
       card(t("updateCenter"), h("div", { className: "state" }, icon("refresh"), h("b", { textContent: t("version") + " " + APP_VERSION }),
         btn(t("checkUpdate"), "primary", async () => { if (await isCurrent()) toast(t("upToDate")); })))));
@@ -396,13 +429,15 @@ async function studentProfile(box) {
   const x = await lookups(), r = (await rows("students", "name")).find(s => s.id === view.id);
   if (!r) return go("students");
   const line = (label, value) => h("div", { className: "line" }, h("span", { textContent: label }), h("b", { textContent: value || "—", dir: "auto" }));
-  box.append(h("div", { className: "toolbar" }, btn(t("back"), "outline", () => go("students")),
-    canEdit() ? btn(t("edit"), "primary", () => go("students", { edit: r })) : null));
+  const toolbar = h("div", { className: "toolbar" }, btn(t("back"), "outline", () => go("students")),
+    canEdit() ? btn(t("edit"), "primary", () => go("students", { edit: r })) : null);
+  box.append(toolbar);
   box.append(h("div", { className: "panels profile" },
     h("div", { className: "panel center" }, avatar(r.name), h("h2", { textContent: r.name }), h("bdi", { textContent: r.student_no }), h("div", {}, statusBadge(r.active))),
     card(t("overview"), line(t("father_name"), r.father_name), line(t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""),
       line(t("class_id"), x.classes[r.class_id]), line(t("admission_date"), r.admission_date ? day(r.admission_date) : ""),
       line(t("guardian_name"), r.guardian_name), line(t("guardian_phone"), r.guardian_phone), line(t("address"), r.address))));
+  await studentExtras(box, r, x, toolbar);
 }
 
 // One form builder for every record. Returns the typed values to onSave, which returns an error or nothing.
@@ -430,6 +465,7 @@ function formView(box, sections, row, onSave, onCancel) {
     else input = h("input", { type: type === "auto" ? "text" : type, dir: "auto" });
     input.value = text(row[name]);
     input.required = !!required;
+    if (type === "number") Object.assign(input, { min: "1", step: "any", inputMode: "decimal", dir: "ltr" });
     if (type === "auto") { input.disabled = true; input.placeholder = t("auto"); }
     else {
       // The email is the account's identity, so it cannot be edited.
@@ -438,6 +474,7 @@ function formView(box, sections, row, onSave, onCancel) {
         const v = input.value.trim();
         if (type === "email") return v.toLowerCase();
         if (type === "date") return v || null;
+        if (type === "number") return Number(v);
         if (name === "class_id") return v ? Number(v) : null;
         return v;
       };
@@ -457,7 +494,7 @@ function formView(box, sections, row, onSave, onCancel) {
     const failed = await onSave(values);
     if (failed) {
       save.disabled = false;
-      error.textContent = t(/active head/.test(failed.message) ? "lastHead" : "saveError");
+      error.textContent = t({ balance: "overPaid", amount: "badAmount", none: "noneToIssue" }[failed.message] || (/active head/.test(failed.message) ? "lastHead" : "saveError"));
     } else { toast(t("saved")); onCancel(); }
   };
   box.append(form);

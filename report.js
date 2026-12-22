@@ -1,0 +1,205 @@
+// Makes real PDF files in the browser. Each page is drawn on a canvas, so the browser
+// joins Urdu letters and lays out right-to-left text itself. No outside library.
+const PDF_FONTS = { en: 'Inter, "Noto Naskh Arabic", sans-serif', ur: '"Jameel Noori Nastaleeq", "Noto Naskh Arabic", serif' };
+
+// Numbers, ids and phones keep their own left-to-right order inside Urdu text.
+const ltr = v => "\u2066" + v + "\u2069";
+
+function loadImage(src) {
+  return new Promise(done => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
+}
+
+// blocks: {type:"pairs",title,items:[[label,value]]} | {type:"table",title,columns:[[label,width]],rows} |
+//         {type:"totals",items} | {type:"sign",labels}
+async function drawPages({ title, subtitle, blocks, landscape, sample }) {
+  const rtl = lang === "ur", family = PDF_FONTS[lang];
+  await Promise.allSettled([document.fonts.load("24px " + family, rtl ? "ابجد" : "abc"), document.fonts.load("700 24px " + family, rtl ? "ابجد" : "abc")]);
+  const logo = await loadImage("icon-192.png");
+  const W = landscape ? 1754 : 1240, H = landscape ? 1240 : 1754, M = 70, inner = W - 2 * M;
+  const pages = [];
+  let c, y;
+
+  const font = (size, bold) => { c.font = (bold ? "700 " : "400 ") + (rtl ? size * 1.22 : size + 1) + "px " + family; };
+  const lineH = size => Math.round(size * (rtl ? 2 : 1.45));
+  // s is the distance from the side where reading starts.
+  const left = (s, w) => rtl ? W - M - s - w : M + s;
+  const write = (str, s, w, top, size, { bold, color = "#263445", align = "start" } = {}) => {
+    font(size, bold);
+    c.fillStyle = color;
+    c.direction = rtl ? "rtl" : "ltr";
+    c.textBaseline = "middle";
+    const x = left(s, w);
+    c.textAlign = align;
+    const at = align === "center" ? x + w / 2 : (align === "start") === !rtl ? x : x + w;
+    c.fillText(str, at, top + lineH(size) / 2);
+  };
+  const wrap = (str, w, size, bold) => {
+    font(size, bold);
+    const out = [];
+    let line = "";
+    for (const word of String(str).split(/\s+/)) {
+      const next = line ? line + " " + word : word;
+      if (c.measureText(next).width <= w) { line = next; continue; }
+      if (line) out.push(line);
+      line = word;
+      // A single word wider than the cell is broken.
+      while (c.measureText(line).width > w && line.length > 1) {
+        let n = line.length - 1;
+        while (n > 1 && c.measureText(line.slice(0, n)).width > w) n--;
+        out.push(line.slice(0, n)); line = line.slice(n);
+      }
+    }
+    out.push(line);
+    return out;
+  };
+
+  const newPage = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    c = canvas.getContext("2d");
+    pages.push(canvas);
+    c.fillStyle = "#fff"; c.fillRect(0, 0, W, H);
+    c.fillStyle = "#142b45"; c.fillRect(0, 0, W, 150);
+    c.fillStyle = "#c6a45c"; c.fillRect(0, 150, W, 6);
+    if (logo) {
+      const x = left(0, 100);
+      c.fillStyle = "#fff"; c.fillRect(x, 25, 100, 100);
+      c.drawImage(logo, x, 25, 100, 100);
+    }
+    write("Taleem Quality Center", 124, 600, 42, 34, { bold: true, color: "#fff" });
+    write(t("tagline"), 124, 600, 92, 17, { color: "#c6a45c" });
+    write(title, inner - 600, 600, 48, 32, { bold: true, color: "#fff", align: "end" });
+    y = 185;
+    if (subtitle) { write(subtitle, 0, inner, y, 21, { color: "#5d6b7e" }); y += lineH(21) + 12; }
+  };
+  const room = h => { if (y + h > H - 100) { newPage(); return true; } return false; };
+  const heading = text => {
+    if (!text) return;
+    room(lineH(24) + 90);
+    write(text, 0, inner, y, 24, { bold: true, color: "#142b45" });
+    y += lineH(24) + 6;
+  };
+
+  newPage();
+  for (const b of blocks) {
+    if (b.type === "pairs") {
+      heading(b.title);
+      for (const [label, value] of b.items) {
+        const lines = wrap(value || "—", inner - 340, 21);
+        const h = lines.length * lineH(21) + 12;
+        room(h);
+        write(label, 12, 300, y + 6, 21, { color: "#5d6b7e" });
+        lines.forEach((l, i) => write(l, 340, inner - 340, y + 6 + i * lineH(21), 21, { bold: true }));
+        y += h;
+        c.fillStyle = "#e8edf2"; c.fillRect(M, y - 1, inner, 1);
+      }
+    }
+    if (b.type === "table") {
+      heading(b.title);
+      const sum = b.columns.reduce((n, col) => n + col[1], 0);
+      const widths = b.columns.map(col => col[1] / sum * inner);
+      const size = 18, pad = 8;
+      const row = (cells, head, shade) => {
+        const lines = cells.map((v, i) => wrap(v === 0 ? "0" : v || "—", widths[i] - 2 * pad, size, head));
+        const h = Math.max(...lines.map(l => l.length)) * lineH(size) + 12;
+        if (!head && room(h)) row(b.columns.map(col => col[0]), true);
+        if (head) room(h + 80);
+        if (head || shade) { c.fillStyle = head ? "#142b45" : "#f5f7fa"; c.fillRect(M, y, inner, h); }
+        let s = 0;
+        lines.forEach((l, i) => {
+          l.forEach((text, n) => write(text, s + pad, widths[i] - 2 * pad, y + 6 + n * lineH(size), size, { bold: head, color: head ? "#fff" : "#263445" }));
+          s += widths[i];
+        });
+        y += h;
+        c.fillStyle = "#e8edf2"; c.fillRect(M, y - 1, inner, 1);
+      };
+      row(b.columns.map(col => col[0]), true);
+      b.rows.forEach((cells, i) => row(cells, false, i % 2));
+      if (!b.rows.length) { write(t("empty"), 0, inner, y + 10, 20, { align: "center", color: "#5d6b7e" }); y += lineH(20) + 20; }
+    }
+    if (b.type === "totals") {
+      const h = lineH(24) + 20;
+      for (const [label, value] of b.items) {
+        room(h);
+        c.fillStyle = "#142b45"; c.fillRect(left(inner - 560, 560), y + 6, 560, h - 4);
+        write(label, inner - 540, 250, y + 14, 22, { color: "#c6a45c" });
+        write(value, inner - 280, 260, y + 14, 24, { bold: true, color: "#fff", align: "end" });
+        y += h + 2;
+      }
+    }
+    if (b.type === "sign") {
+      room(170);
+      y += 110;
+      b.labels.forEach((label, i) => {
+        const s = i ? inner - 340 : 0;
+        c.fillStyle = "#263445"; c.fillRect(left(s, 340), y, 340, 2);
+        write(label, s, 340, y + 8, 18, { align: "center", color: "#5d6b7e" });
+      });
+      y += 60;
+    }
+    y += 22;
+  }
+
+  pages.forEach((canvas, i) => {
+    c = canvas.getContext("2d");
+    c.fillStyle = "#c6a45c"; c.fillRect(M, H - 72, inner, 2);
+    write(t("printedOn") + " " + day(new Date()), 0, 500, H - 62, 16, { color: "#5d6b7e" });
+    write(ltr((i + 1) + " / " + pages.length), inner - 200, 200, H - 62, 16, { color: "#5d6b7e", align: "end" });
+    // Sample data must never pass for a real record.
+    if (sample) {
+      c.save();
+      c.translate(W / 2, H / 2); c.rotate(-0.6);
+      c.font = "700 150px " + family; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#b4423c2e";
+      c.fillText("نمونہ SAMPLE", 0, 0);
+      c.restore();
+    }
+  });
+  return { pages, landscape };
+}
+
+// A minimal PDF: one JPEG picture per A4 page.
+function toPdf({ pages, landscape }) {
+  const [pw, ph] = landscape ? [842, 595] : [595, 842];
+  const parts = [], offsets = [];
+  let length = 0;
+  const add = x => { const bytes = typeof x === "string" ? new TextEncoder().encode(x) : x; parts.push(bytes); length += bytes.length; };
+  const object = (n, ...body) => { offsets[n] = length; add(n + " 0 obj\n"); body.forEach(add); add("\nendobj\n"); };
+  add("%PDF-1.4\n");
+  object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  object(2, "<< /Type /Pages /Count " + pages.length + " /Kids [" + pages.map((p, i) => (3 + i * 3) + " 0 R").join(" ") + "] >>");
+  pages.forEach((canvas, i) => {
+    const n = 3 + i * 3;
+    const jpg = Uint8Array.from(atob(canvas.toDataURL("image/jpeg", 0.9).split(",")[1]), ch => ch.charCodeAt(0));
+    const draw = "q " + pw + " 0 0 " + ph + " 0 0 cm /I Do Q";
+    object(n, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pw + " " + ph + "] /Resources << /XObject << /I " + (n + 2) + " 0 R >> >> /Contents " + (n + 1) + " 0 R >>");
+    object(n + 1, "<< /Length " + draw.length + " >>\nstream\n" + draw + "\nendstream");
+    object(n + 2, "<< /Type /XObject /Subtype /Image /Width " + canvas.width + " /Height " + canvas.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpg.length + " >>\nstream\n", jpg, "\nendstream");
+  });
+  const xref = length, count = offsets.length;
+  add("xref\n0 " + count + "\n0000000000 65535 f \n");
+  for (let n = 1; n < count; n++) add(String(offsets[n]).padStart(10, "0") + " 00000 n \n");
+  add("trailer\n<< /Size " + count + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF");
+  return new Blob(parts, { type: "application/pdf" });
+}
+
+async function downloadPdf(name, doc) {
+  toast(t("preparing"));
+  try {
+    const blob = toPdf(await drawPages({ ...doc, sample: guest }));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = ("TQC " + (typeof name === "function" ? name() : name).trim()).replace(/[\\/:*?"<>|#&']+/g, " ").replace(/\s+/g, "-") + ".pdf";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(t("downloaded"));
+  } catch (e) {
+    toast(t("pdfError"));
+  }
+}
+const pdfButton = (label, name, make, kind = "outline") => btn(t(label), kind, async e => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  try { await downloadPdf(name, await make()); } finally { b.disabled = false; }
+}, "download");

@@ -118,7 +118,6 @@ tr.off td{opacity:.6}
 .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:10px}
 .pager span{display:flex;align-items:center;gap:8px}
 .toolbar{display:flex;justify-content:flex-end;gap:10px;margin-bottom:12px;flex-wrap:wrap}
-.toolbar:has(>.fab:only-child){display:none}
 .fab{display:none}
 .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
 .person{margin:0;display:flex;flex-direction:column;gap:8px}
@@ -151,6 +150,32 @@ dialog::backdrop{background:#142b4588}
 .skeleton i{display:block;height:72px;border-radius:14px;margin-bottom:14px;background:linear-gradient(90deg,var(--gray) 25%,#f6f8fa 50%,var(--gray) 75%) 0 0/300% 100%;animation:shimmer 1.2s infinite}
 @keyframes shimmer{to{background-position:-150% 0}}
 @media (hover:hover){button.stat:hover,.person:hover{transform:translateY(-2px)}}
+
+/* Attendance and fees */
+.badge.bad{background:#fbeae9;color:#98352f}
+.pick{display:flex;flex-direction:column;flex:1 1 150px;min-width:0}
+.filters{align-items:flex-end}
+#view>.chips{margin-bottom:12px}
+.roll{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--gray)}
+.roll .who span:last-child{flex-direction:row}
+.marks{display:flex;gap:6px}
+.mark{border-color:#d5dde6;background:#fff;min-width:74px;padding:2px 8px}
+.mark.present[aria-pressed=true]{background:var(--emerald);border-color:var(--emerald);color:#fff}
+.mark.absent[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.mark.late[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--navy)}
+.mark:disabled{opacity:.7}
+.rollHead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.roll+.actions,#view .panel>div+.actions{margin-top:12px}
+.fee{width:100%;justify-content:flex-start;gap:12px;padding:8px 0;border-bottom:1px solid var(--gray);border-radius:0;text-align:start}
+.fee .grow{flex:1;min-width:0;display:flex;flex-direction:column}
+.fee .end{display:flex;flex-direction:column;align-items:flex-end}
+.block{display:block}
+.rowBtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.stat.present i{background:#e3f2ee;color:var(--emerald)}
+.stat.absent i{background:#fbeae9;color:var(--red)}
+.stat.late i{background:#f7f0df;color:#8a6c25}
+.panel .stats{margin:0}
+.panel .stat{box-shadow:none}
 
 /* App mode: phone layout */
 html.app body:not(.in){display:block;background:url(pattern.svg),var(--bg)}
@@ -193,6 +218,8 @@ html.app .filters input{flex-basis:100%}
 html.app .filters select{flex:1 1 0;min-width:0;padding:4px}
 html.app .toolbar .wide{display:none}
 html.app .fab{display:inline-flex;position:fixed;z-index:9;inset-inline-end:16px;bottom:82px;width:54px;height:54px;border-radius:16px;background:var(--emerald);color:#fff;box-shadow:0 8px 20px #142b4540}
-html.app .toolbar:has(>.fab){margin:0}
 html.app .act time{display:none}
+html.app .stats .stat span b{overflow-wrap:anywhere;font-size:19px}
+html.app .marks{width:100%}
+html.app .mark{flex:1}
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}

@@ -1,4 +1,4 @@
--- TQC phase 1. Run once in the Supabase SQL Editor (safe to run again).
+-- TQC database. Run the whole file in the Supabase SQL Editor (safe to run again).
 -- Never put real emails or student data in this file: the repository is public.
 begin;
 
@@ -131,10 +131,133 @@ create policy assignments_remove on public.assignments for delete to authenticat
 drop policy if exists log_read on public.activity_log;
 create policy log_read on public.activity_log for select to authenticated using (my_role() = 'head');
 
+
+-- Attendance: one mark per student, class and day. Corrections are logged.
+create table if not exists public.attendance (
+  id bigint generated always as identity primary key,
+  student_id bigint not null references public.students(id),
+  class_id bigint not null references public.classes(id),
+  date date not null check (date <= current_date + 1),
+  status text not null check (status in ('present','absent','late')),
+  marked_by text,
+  marked_at timestamptz not null default now(),
+  unique (student_id, class_id, date)
+);
+create or replace function public.stamp_attendance() returns trigger language plpgsql as $$
+begin
+  new.marked_by := my_email();
+  new.marked_at := now();
+  return new;
+end $$;
+drop trigger if exists stamp on public.attendance;
+create trigger stamp before insert or update on public.attendance for each row execute function public.stamp_attendance();
+drop trigger if exists log_change on public.attendance;
+create trigger log_change after update on public.attendance for each row
+  when (old.status is distinct from new.status) execute function public.log_change();
+
+-- Fees in Pakistani rupees. 'paid' is kept by the database from the payments.
+create sequence if not exists public.invoice_no_seq;
+create sequence if not exists public.receipt_no_seq;
+create table if not exists public.fee_invoices (
+  id bigint generated always as identity primary key,
+  invoice_no text not null unique default 'INV-' || lpad(nextval('public.invoice_no_seq')::text, 5, '0'),
+  student_id bigint not null references public.students(id),
+  month date not null check (extract(day from month) = 1),
+  title text not null default '',
+  amount numeric(12,2) not null check (amount > 0),
+  paid numeric(12,2) not null default 0,
+  due_date date,
+  created_by text,
+  created_at timestamptz not null default now(),
+  unique (student_id, month, title)
+);
+create table if not exists public.fee_payments (
+  id bigint generated always as identity primary key,
+  receipt_no text not null unique default 'RCP-' || lpad(nextval('public.receipt_no_seq')::text, 5, '0'),
+  invoice_id bigint not null references public.fee_invoices(id),
+  amount numeric(12,2) not null check (amount > 0),
+  paid_on date not null default current_date,
+  method text not null default 'cash' check (method in ('cash','bank','online')),
+  received_by text,
+  created_at timestamptz not null default now()
+);
+create or replace function public.stamp_invoice() returns trigger language plpgsql as $$
+begin
+  new.paid := 0;
+  new.created_by := my_email();
+  return new;
+end $$;
+drop trigger if exists stamp on public.fee_invoices;
+create trigger stamp before insert on public.fee_invoices for each row execute function public.stamp_invoice();
+
+-- Refuses a payment larger than what is still owed. The row lock stops two people paying twice.
+create or replace function public.check_payment() returns trigger language plpgsql security definer set search_path = public as $$
+declare due numeric;
+begin
+  select amount - paid into due from fee_invoices where id = new.invoice_id for update;
+  if new.amount > due then
+    raise exception 'payment is larger than the balance';
+  end if;
+  new.received_by := my_email();
+  return new;
+end $$;
+drop trigger if exists check_payment on public.fee_payments;
+create trigger check_payment before insert on public.fee_payments for each row execute function public.check_payment();
+
+create or replace function public.sum_payments() returns trigger language plpgsql security definer set search_path = public as $$
+declare i bigint := coalesce(new.invoice_id, old.invoice_id);
+begin
+  update fee_invoices set paid = (select coalesce(sum(amount), 0) from fee_payments where invoice_id = i) where id = i;
+  return null;
+end $$;
+drop trigger if exists sum_payments on public.fee_payments;
+create trigger sum_payments after insert or delete on public.fee_payments for each row execute function public.sum_payments();
+
+do $$ declare t text; begin
+  foreach t in array array['fee_invoices','fee_payments'] loop
+    execute format('drop trigger if exists log_change on public.%I', t);
+    execute format('create trigger log_change after insert or delete on public.%I for each row execute function public.log_change()', t);
+  end loop;
+  foreach t in array array['attendance','fee_invoices','fee_payments'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant select, insert on public.%I to authenticated', t);
+  end loop;
+end $$;
+grant update on public.attendance to authenticated;
+grant delete on public.fee_invoices, public.fee_payments to authenticated;
+grant usage on sequence public.invoice_no_seq, public.receipt_no_seq to authenticated;
+
+drop policy if exists attendance_read on public.attendance;
+create policy attendance_read on public.attendance for select to authenticated
+  using (my_role() = 'head' or (my_role() = 'teacher' and teaches(class_id)));
+drop policy if exists attendance_add on public.attendance;
+create policy attendance_add on public.attendance for insert to authenticated
+  with check ((my_role() = 'head' or (my_role() = 'teacher' and teaches(class_id)))
+    and exists (select 1 from students s where s.id = student_id and s.class_id = attendance.class_id));
+drop policy if exists attendance_edit on public.attendance;
+create policy attendance_edit on public.attendance for update to authenticated
+  using (my_role() = 'head' or (my_role() = 'teacher' and teaches(class_id)))
+  with check (my_role() = 'head' or (my_role() = 'teacher' and teaches(class_id)));
+
+do $$ declare t text; begin
+  foreach t in array array['fee_invoices','fee_payments'] loop
+    execute format('drop policy if exists money_read on public.%I', t);
+    execute format('create policy money_read on public.%I for select to authenticated using (my_role() in (''head'',''accountant''))', t);
+    execute format('drop policy if exists money_add on public.%I', t);
+    execute format('create policy money_add on public.%I for insert to authenticated with check (my_role() in (''head'',''accountant''))', t);
+  end loop;
+end $$;
+-- Only the Head Admin can cancel, and never an invoice that has money against it.
+drop policy if exists invoice_remove on public.fee_invoices;
+create policy invoice_remove on public.fee_invoices for delete to authenticated using (my_role() = 'head' and paid = 0);
+drop policy if exists payment_remove on public.fee_payments;
+create policy payment_remove on public.fee_payments for delete to authenticated using (my_role() = 'head');
+
 -- Live updates on every screen.
 do $$ declare t text; begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    foreach t in array array['allowed_users','classes','subjects','students','assignments'] loop
+    foreach t in array array['allowed_users','classes','subjects','students','assignments','attendance','fee_invoices','fee_payments'] loop
       if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = t) then
         execute format('alter publication supabase_realtime add table public.%I', t);
       end if;
