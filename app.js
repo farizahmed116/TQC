@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "1.2.1";
+const APP_VERSION = "1.2.2";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -283,7 +283,12 @@ async function start() {
 
 $("langBtn").onclick = () => { setLang(lang === "ur" ? "en" : "ur"); draw(); };
 $("homeBtn").onclick = () => go("home");
-$("updateBtn").onclick = () => location.replace(location.pathname + "?v=" + encodeURIComponent(latest) + "&t=" + Date.now());
+// Reload past the cache, keeping what Google sign-in put in the address.
+$("updateBtn").onclick = () => {
+  const p = new URLSearchParams(location.search);
+  p.set("v", latest); p.set("t", Date.now());
+  location.replace(location.pathname + "?" + p + location.hash);
+};
 $("retryBtn").onclick = start;
 $("loginBtn").onclick = () => client.auth.signInWithOAuth({
   provider: "google",
