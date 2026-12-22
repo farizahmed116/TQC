@@ -82,6 +82,7 @@ async function drawPages({ title, subtitle, blocks, landscape, sample }) {
 
   newPage();
   for (const b of blocks) {
+    if (b.type === "break") { newPage(); continue; }
     if (b.type === "pairs") {
       heading(b.title);
       for (const [label, value] of b.items) {

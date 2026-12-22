@@ -248,11 +248,13 @@ async function studentExtras(box, r, x, toolbar) {
   if (money_) box.append(card(t("fees"), invoices.length ? invoices.map(i => h("button", { type: "button", className: "fee", onclick: () => go("fees", { id: i.id, month: i.month.slice(0, 7) }) },
     h("span", { className: "grow" }, h("b", { textContent: monthName(i.month) }), h("small", { textContent: ltr(i.invoice_no) + " · " + feeTitle(i) })),
     h("span", { className: "end" }, h("b", { textContent: money(i.amount) }), feeBadge(i)))) : emptyState("fees", t("noInvoices"))));
+  if (canEdit() && !failed && ["left","expelled","transferred","graduated"].includes(stateOf(r)))
+    toolbar.append(pdfButton("certificate", "leaving " + r.student_no, () => certificateDoc(r, x, invoices), "primary"));
   toolbar.append(pdfButton("studentForm", "student " + r.student_no, () => ({
     title: t("studentForm"), subtitle: ltr(r.student_no) + "  •  " + r.name,
     blocks: [
       { type: "pairs", title: t("personal"), items: [[t("name"), r.name], [t("father_name"), r.father_name], [t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""]] },
-      { type: "pairs", title: t("enrolment"), items: [[t("student_no"), ltr(r.student_no)], [t("class_id"), x.classes[r.class_id]], [t("admission_date"), r.admission_date ? day(r.admission_date) : ""], [t("status"), t(r.active === false ? "inactive" : "active")]] },
+      { type: "pairs", title: t("enrolment"), items: [[t("student_no"), ltr(r.student_no)], [t("class_id"), x.classes[r.class_id]], [t("admission_date"), r.admission_date ? day(r.admission_date) : ""], [t("status"), t(stateOf(r))]] },
       { type: "pairs", title: t("guardian"), items: [[t("guardian_name"), r.guardian_name], [t("guardian_phone"), r.guardian_phone && ltr(r.guardian_phone)], [t("address"), r.address]] },
       ...(marks_ && !failed ? [{ type: "pairs", title: t("attendance"), items: ["present", "absent", "late"].map(k => [t(k), String(n[k])]) }] : []),
       ...(marks_ && tests.length ? [{ type: "table", title: t("marks"), columns: [[t("test"), 3], [t("date"), 1.6], [t("obtained"), 1], [t("total"), 1]],
@@ -317,6 +319,12 @@ async function timesForm(box) {
 
 // Test marks: one row per student, subject, test name and date.
 async function marksView(box) {
+  if (role === "head") box.append(h("div", { className: "chips" }, [["enter", "enterMarks"], ["results", "classResult"]].map(([mode, label]) => {
+    const b = h("button", { type: "button", className: "chip", textContent: t(label), onclick: () => { view.mode = mode; draw(); } });
+    b.setAttribute("aria-pressed", (view.mode || "enter") === mode);
+    return b;
+  })));
+  if (role === "head" && view.mode === "results") return resultsView(box);
   const x = await lookups(), me = user ? user.email.toLowerCase() : "";
   // A teacher gives marks for their own subjects, or every subject of a class assigned as a whole.
   const allowed = x.subjectRows.filter(s => s.active && (role === "head" || x.links.some(a => a.teacher_email === me && a.class_id === s.class_id && (a.subject_id === s.id || !a.subject_id))));
@@ -367,8 +375,13 @@ async function marksView(box) {
     else { view.test = date + "|" + title; view.draft = null; draw(); }
   }, "check");
   save.disabled = guest;
+  const nameField = field(t("testName"), "text", old ? old.title : d.title, v => d.title = v, old);
+  // Suggest names already used in this class, so every subject of one exam gets the same name.
+  const used = await rows("test_marks", "date", false, { eq: { class_id: classId } });
+  nameField.querySelector("input").setAttribute("list", "examNames");
+  nameField.append(h("datalist", { id: "examNames" }, [...new Set(used.map(m => m.title))].map(value => h("option", { value }))));
   box.append(card(null, h("div", { className: "filters" },
-    field(t("testName"), "text", old ? old.title : d.title, v => d.title = v, old),
+    nameField,
     field(t("date"), "date", old ? old.date : d.date, v => d.date = v, old),
     field(t("total"), "number", d.total, v => d.total = v)), list, error, h("div", { className: "actions" },
     old ? pdfButton("resultPdf", "result " + old.title, () => ({
@@ -376,4 +389,138 @@ async function marksView(box) {
       blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 3], [t("obtained"), 1.2], [t("total"), 1.2]],
         rows: students.filter(s => saved[s.id]).map(s => [ltr(s.student_no), s.name, String(Number(saved[s.id].obtained)), String(Number(saved[s.id].total))]) }]
     })) : null, save)));
+}
+
+// Head Admin: cancel an admission, or record that a student has left, with date and reason.
+async function standingForm(box) {
+  const r = (await rows("students", "name")).find(s => s.id === view.standing);
+  if (!r || !canEdit()) return go("students");
+  let due = 0;
+  try { due = (await rows("fee_invoices", "id", true, { eq: { student_id: r.id } })).reduce((n, i) => n + balance(i), 0); } catch (e) {}
+  const back = () => go("students", { id: r.id });
+  box.append(h("h3", { textContent: t("cancelAdmission") + " — " + r.name }));
+  if (due > 0) box.append(h("p", { className: "error", textContent: t("feeDue") + " " + money(due) }));
+  formView(box, [["details", [["new_status", "select", true, GONE.map(k => [k, t(k)])], ["status_date", "date", true], ["status_reason", "text", true]]]],
+    { new_status: "cancelled", status_date: today() },
+    async ({ new_status, status_date, status_reason }) => {
+      if (!status_reason) return { message: "reason" };
+      return (await client.from("students").update({ status: new_status, status_date, status_reason }).eq("id", r.id)).error;
+    }, back);
+  box.append(h("p", { className: "hint", textContent: t("standingHint") }));
+}
+
+async function readmit(r) {
+  if (!await ask(t("readmit"), r.name + " — " + t("readmitText"), t("readmit"))) return;
+  const { error } = await client.from("students").update({ status: "active", status_date: today(), status_reason: "" }).eq("id", r.id);
+  toast(t(error ? "dbUpdate" : "saved"));
+  draw();
+}
+
+function certificateDoc(r, x, invoices) {
+  const due = invoices.reduce((n, i) => n + balance(i), 0);
+  return {
+    title: t("certificate"), subtitle: ltr(r.student_no) + "  •  " + r.name,
+    blocks: [
+      { type: "pairs", items: [[t("name"), r.name], [t("father_name"), r.father_name], [t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""],
+        [t("student_no"), ltr(r.student_no)], [t("class_id"), x.classes[r.class_id]], [t("admission_date"), r.admission_date ? day(r.admission_date) : ""],
+        [t("leavingDate"), r.status_date ? day(r.status_date) : ""], [t("status"), t(stateOf(r))], [t("balance"), due > 0 ? money(due) : t("noDues")]] },
+      { type: "sign", labels: [t("guardian"), t("head")] }
+    ]
+  };
+}
+
+// Head Admin: move a whole class up, or mark it as having completed its studies.
+async function promoteView(box) {
+  if (!canEdit()) return go("classes");
+  const x = await lookups(), classes = x.classRows.filter(c => c.active), all = await rows("students", "name");
+  if (!classes.length) return go("classes");
+  if (!classes.some(c => String(c.id) === view.from)) view.from = String(classes[0].id);
+  if (view.to === view.from) view.to = "";
+  const list = all.filter(s => s.class_id === Number(view.from) && stateOf(s) === "active");
+  view.skip = view.skip || new Set();
+  const ticks = list.map(s => {
+    const input = h("input", { type: "checkbox", role: "switch", className: "switch", checked: !view.skip.has(s.id), ariaLabel: s.name });
+    input.onchange = () => input.checked ? view.skip.delete(s.id) : view.skip.add(s.id);
+    return h("div", { className: "roll" }, h("div", { className: "who" }, avatar(s.name), h("b", { textContent: s.name, dir: "auto" })), input);
+  });
+  const go_ = btn(t("promote"), "primary", async () => {
+    const ids = list.filter(s => !view.skip.has(s.id)).map(s => s.id);
+    if (!view.to || !ids.length) return toast(t("chooseTarget"));
+    const where = view.to === "done" ? t("graduated") : x.classes[view.to];
+    if (!await ask(t("promote"), ids.length + " " + t("students") + ": " + x.classes[view.from] + " ← " + where, t("promote"))) return;
+    go_.disabled = true;
+    const values = view.to === "done" ? { status: "graduated", status_date: today(), status_reason: t("courseDone") } : { class_id: Number(view.to) };
+    const { error } = await client.from("students").update(values).in("id", ids);
+    toast(t(error ? "dbUpdate" : "saved"));
+    if (error) go_.disabled = false; else go("classes");
+  }, "check");
+  box.append(h("div", { className: "toolbar" }, btn(t("back"), "outline", () => go("classes"))),
+    card(t("promote"), h("div", { className: "filters" },
+      chooser(view.from, t("fromClass"), classes.map(c => [String(c.id), c.name]), v => { view.from = v; view.skip = new Set(); draw(); }),
+      chooser(view.to || "", t("toClass"), [["", "—"], ...classes.filter(c => String(c.id) !== view.from).map(c => [String(c.id), c.name]), ["done", t("graduated")]], v => { view.to = v; })),
+      list.length ? ticks : emptyState("students", t("noStudents")), list.length ? h("div", { className: "actions" }, go_) : null));
+}
+
+// One exam for a whole class: every subject that has marks under the same test name.
+async function resultsView(box) {
+  const x = await lookups(), classes = x.classRows.filter(c => c.active);
+  if (!classes.length) return box.append(card(null, emptyState("classes", t("empty"))));
+  if (!classes.some(c => String(c.id) === view.cls)) view.cls = String(classes[0].id);
+  const classId = Number(view.cls), className = x.classes[classId];
+  const marks = await rows("test_marks", "date", true, { eq: { class_id: classId } });
+  const norm = v => v.trim().toLowerCase();
+  const names = [...new Map(marks.map(m => [norm(m.title), m.title])).entries()].reverse();
+  if (!names.some(([k]) => k === view.exam)) view.exam = names.length ? names[0][0] : "";
+  view.pass = view.pass == null ? "40" : view.pass;
+  const pass = Number(view.pass) || 0, chosen = marks.filter(m => norm(m.title) === view.exam);
+  const examName = (names.find(([k]) => k === view.exam) || [])[1] || "";
+  const passInput = h("input", { type: "number", min: "0", max: "100", value: view.pass, ariaLabel: t("passPercent"), dir: "ltr" });
+  passInput.onchange = () => { view.pass = passInput.value; draw(); };
+  box.append(card(null, h("div", { className: "filters" },
+    chooser(view.cls, t("class_id"), classes.map(c => [String(c.id), c.name]), v => { view.cls = v; draw(); }),
+    chooser(view.exam, t("test"), names, v => { view.exam = v; draw(); }),
+    h("label", { className: "pick" }, h("small", { textContent: t("passPercent") }), passInput)),
+    h("p", { className: "hint", textContent: t("examHint") })));
+  if (!chosen.length) return box.append(card(null, emptyState("marks", t("empty"))));
+  const subjects = x.subjectRows.filter(s => chosen.some(m => m.subject_id === s.id));
+  const missing = x.subjectRows.filter(s => s.class_id === classId && s.active && !subjects.includes(s));
+  const students = (await rows("students", "name")).filter(s => chosen.some(m => m.student_id === s.id));
+  const list = students.map(s => {
+    // The newest mark counts if a test name was used twice in one subject.
+    const got = subjects.map(j => chosen.filter(m => m.student_id === s.id && m.subject_id === j.id).pop());
+    const have = got.filter(Boolean);
+    const obtained = have.reduce((n, m) => n + Number(m.obtained), 0), total = have.reduce((n, m) => n + Number(m.total), 0);
+    const complete = have.length === subjects.length;
+    const passed = complete && have.every(m => Number(m.obtained) * 100 >= pass * Number(m.total));
+    return { s, got, obtained, total, percent: total ? Math.round(obtained * 1000 / total) / 10 : 0, complete, passed };
+  });
+  // Positions go to students who passed; equal percentages share a position.
+  const ranked = list.filter(r => r.passed).map(r => r.percent);
+  for (const r of list) r.position = r.passed ? String(1 + ranked.filter(p => p > r.percent).length) : "—";
+  list.sort((p, q) => q.passed - p.passed || q.percent - p.percent);
+  const verdict = r => t(!r.complete ? "incomplete" : r.passed ? "pass" : "fail");
+  const mark = m => m ? Number(m.obtained) + "/" + Number(m.total) : "—";
+  const subtitle = className + "  •  " + examName;
+  const sheet = () => ({
+    title: t("classResult"), subtitle, landscape: true,
+    blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 2.2], ...subjects.map(j => [j.name, 1]), [t("totalGot"), 1.2], ["%", .8], [t("position"), .9], [t("result"), 1]],
+      rows: list.map(r => [ltr(r.s.student_no), r.s.name, ...r.got.map(m => ltr(mark(m))), ltr(r.obtained + "/" + r.total), ltr(r.percent + "%"), r.position, verdict(r)]) },
+      { type: "sign", labels: [t("teacher"), t("head")] }]
+  });
+  const cards = () => ({
+    title: t("resultCard"), subtitle,
+    blocks: list.flatMap((r, i) => [...(i ? [{ type: "break" }] : []),
+      { type: "pairs", items: [[t("name"), r.s.name], [t("father_name"), r.s.father_name], [t("student_no"), ltr(r.s.student_no)], [t("class_id"), className], [t("test"), examName]] },
+      { type: "table", columns: [[t("subject_id"), 3], [t("obtained"), 1.3], [t("total"), 1.3]],
+        rows: subjects.map((j, k) => [j.name, r.got[k] ? String(Number(r.got[k].obtained)) : "—", r.got[k] ? String(Number(r.got[k].total)) : "—"]) },
+      { type: "totals", items: [[t("totalGot"), ltr(r.obtained + " / " + r.total)], ["%", ltr(r.percent + "%")], [t("position"), r.position], [t("result"), verdict(r)]] },
+      { type: "sign", labels: [t("guardian"), t("head")] }])
+  });
+  if (missing.length) box.append(h("p", { className: "hint", textContent: t("missingSubjects") + " " + missing.map(j => j.name).join("، ") }));
+  box.append(h("div", { className: "toolbar" }, pdfButton("sheetPdf", "result " + className + " " + examName, sheet, "primary"),
+    pdfButton("cardsPdf", "result cards " + className + " " + examName, cards)));
+  box.append(card(null, table([t("student"), t("totalGot"), "%", t("position"), t("result")], list.map(r => ({
+    cells: [h("b", { textContent: r.s.name }), h("bdi", { textContent: r.obtained + " / " + r.total }), h("bdi", { textContent: r.percent + "%" }), r.position,
+      badge(verdict(r), r.passed ? "ok" : r.complete ? "bad" : "gold")]
+  })))));
 }

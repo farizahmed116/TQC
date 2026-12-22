@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.0.1";
+const APP_VERSION = "2.1.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -92,6 +92,10 @@ function avatar(name) {
   return el;
 }
 const badge = (label, kind) => h("span", { className: "badge " + kind, textContent: label });
+// A student's standing. Older rows only have the active flag.
+const GONE = ["cancelled","left","expelled","suspended","transferred","graduated"];
+const stateOf = s => s.status || (s.active === false ? "left" : "active");
+const stateBadge = s => badge(t(stateOf(s)), stateOf(s) === "active" ? "ok" : stateOf(s) === "graduated" ? "gold" : "off");
 const statusBadge = active => badge(t(active === false ? "inactive" : "active"), active === false ? "off" : "ok");
 const card = (title, ...kids) => h("div", { className: "panel" }, title ? h("h3", { textContent: title }) : null, ...kids);
 
@@ -285,6 +289,7 @@ const VIEWS = {
 
   async students(box) {
     if (view.edit) return studentForm(box);
+    if (view.standing != null) return standingForm(box);
     if (view.id != null) return studentProfile(box);
     const x = await lookups(), data = await rows("students", "name");
     const add = () => go("students", { edit: {} });
@@ -295,7 +300,7 @@ const VIEWS = {
       pdfButton("downloadList", () => "students " + (x.classes[view.cls] || ""), () => ({
         title: t("students"), subtitle: (x.classes[view.cls] || t("allClasses")) + "  •  " + t("students") + ": " + found.length, landscape: true,
         blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("name"), 1.8], [t("father_name"), 1.8], [t("class_id"), 1], [t("date_of_birth"), 1.3], [t("admission_date"), 1.3], [t("guardian_name"), 1.5], [t("guardian_phone"), 1.6], [t("address"), 2], [t("status"), .8]],
-          rows: found.map(r => [ltr(r.student_no), r.name, r.father_name, x.classes[r.class_id], r.date_of_birth && day(r.date_of_birth), r.admission_date && day(r.admission_date), r.guardian_name, r.guardian_phone && ltr(r.guardian_phone), r.address, t(r.active === false ? "inactive" : "active")]) }]
+          rows: found.map(r => [ltr(r.student_no), r.name, r.father_name, x.classes[r.class_id], r.date_of_birth && day(r.date_of_birth), r.admission_date && day(r.admission_date), r.guardian_name, r.guardian_phone && ltr(r.guardian_phone), r.address, t(stateOf(r))]) }]
       })),
       canEdit() ? btn(t("addStudent"), "primary wide", add, "plus") : null),
       canEdit() ? h("button", { type: "button", className: "fab", onclick: add, ariaLabel: t("addStudent") }, icon("plus")) : "");
@@ -303,7 +308,7 @@ const VIEWS = {
       const q = view.query.trim().toLowerCase();
       found = data.filter(r => [r.name, r.student_no, r.father_name].join(" ").toLowerCase().includes(q)
         && (!view.cls || String(r.class_id) === view.cls)
-        && (!view.status || (view.status === "active") === (r.active !== false)))
+        && (!view.status || stateOf(r) === view.status))
         .sort((a, b) => text(a[view.sort]).localeCompare(text(b[view.sort])));
       const pages = Math.max(1, Math.ceil(found.length / PER_PAGE));
       view.n = Math.min(view.n, pages);
@@ -313,7 +318,7 @@ const VIEWS = {
         table([t("student"), t("student_no"), t("class_id"), t("guardian_phone"), t("status")], shown.map(r => ({
           off: r.active === false, open: () => go("students", { id: r.id }),
           cells: [h("button", { type: "button", className: "who", onclick: () => go("students", { id: r.id }) }, avatar(r.name), h("span", {}, h("b", { textContent: r.name }), h("small", { textContent: [r.student_no, x.classes[r.class_id]].filter(Boolean).join(" · ") }))),
-            h("bdi", { textContent: r.student_no }), text(x.classes[r.class_id] || "—"), h("bdi", { textContent: r.guardian_phone || "—" }), statusBadge(r.active)]
+            h("bdi", { textContent: r.student_no }), text(x.classes[r.class_id] || "—"), h("bdi", { textContent: r.guardian_phone || "—" }), stateBadge(r)]
         }))),
         h("div", { className: "pager" }, h("small", { textContent: t("showing") + " " + (from + 1) + "–" + (from + shown.length) + " / " + found.length }),
           pages > 1 ? h("span", {}, btn("‹", "outline", () => { view.n = Math.max(1, view.n - 1); fill(); }), h("bdi", { textContent: view.n + " / " + pages }), btn("›", "outline", () => { view.n++; fill(); })) : null));
@@ -326,7 +331,7 @@ const VIEWS = {
     box.append(card(null, h("div", { className: "filters" },
       h("input", { type: "search", placeholder: t("searchName"), ariaLabel: t("search"), value: view.query, oninput: e => { view.query = e.target.value; view.n = 1; fill(); } }),
       select("cls", t("class_id"), [["", t("allClasses")], ...x.classRows.map(c => [String(c.id), c.name])]),
-      select("status", t("status"), [["", t("allStatus")], ["active", t("active")], ["inactive", t("inactive")]]),
+      select("status", t("status"), [["", t("allStatus")], ...["active", ...GONE].map(k => [k, t(k)])]),
       select("sort", t("sort"), [["name", t("sortName")], ["student_no", t("sortId")]])), list));
     fill();
   },
@@ -354,10 +359,11 @@ const VIEWS = {
   },
 
   async classes(box) {
+    if (view.promote) return promoteView(box);
     if (view.edit) return simpleForm(box, "classes", [["name","text",true],["active","bool"]]);
     const x = await lookups(), students = await rows("students", "name");
     if (canEdit()) box.append(h("div", { className: "toolbar" },
-      btn(t("addSubject"), "outline", () => go("subjects", { edit: {} }), "plus"), btn(t("addClass"), "primary", () => go("classes", { edit: {} }), "plus")));
+      btn(t("promote"), "outline", () => go("classes", { promote: true })), btn(t("addSubject"), "outline", () => go("subjects", { edit: {} }), "plus"), btn(t("addClass"), "primary", () => go("classes", { edit: {} }), "plus")));
     const teacherOf = c => x.links.filter(a => a.class_id === c.id).map(a => x.users.find(u => u.email === a.teacher_email)).filter(Boolean).map(userName);
     const headings = [t("class_id"), t("students"), ...(role === "head" ? [t("teacher")] : []), t("status")];
     const classTable = x.classRows.length ? table(headings, x.classRows.map(c => ({
@@ -461,11 +467,12 @@ async function studentProfile(box) {
   if (!r) return go("students");
   const line = (label, value) => h("div", { className: "line" }, h("span", { textContent: label }), h("b", { textContent: value || "—", dir: "auto" }));
   const toolbar = h("div", { className: "toolbar" }, btn(t("back"), "outline", () => go("students")),
-    canEdit() ? btn(t("edit"), "primary", () => go("students", { edit: r })) : null);
+    canEdit() ? btn(t("edit"), "primary", () => go("students", { edit: r })) : null,
+    !canEdit() ? null : stateOf(r) === "active" ? btn(t("cancelAdmission"), "danger", () => go("students", { standing: r.id })) : btn(t("readmit"), "outline", () => readmit(r)));
   box.append(toolbar);
   box.append(h("div", { className: "panels profile" },
-    h("div", { className: "panel center" }, avatar(r.name), h("h2", { textContent: r.name }), h("bdi", { textContent: r.student_no }), h("div", {}, statusBadge(r.active))),
-    card(t("overview"), line(t("father_name"), r.father_name), line(t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""),
+    h("div", { className: "panel center" }, avatar(r.name), h("h2", { textContent: r.name }), h("bdi", { textContent: r.student_no }), h("div", {}, stateBadge(r))),
+    card(t("overview"), stateOf(r) === "active" ? null : [line(t("status"), t(stateOf(r))), line(t("statusDate"), r.status_date ? day(r.status_date) : ""), line(t("reason"), r.status_reason)], line(t("father_name"), r.father_name), line(t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""),
       line(t("class_id"), x.classes[r.class_id]), line(t("admission_date"), r.admission_date ? day(r.admission_date) : ""),
       line(t("guardian_name"), r.guardian_name), line(t("guardian_phone"), r.guardian_phone), line(t("address"), r.address))));
   await studentExtras(box, r, x, toolbar);
@@ -525,7 +532,7 @@ function formView(box, sections, row, onSave, onCancel) {
     const failed = await onSave(values);
     if (failed) {
       save.disabled = false;
-      error.textContent = t({ balance: "overPaid", amount: "badAmount", none: "noneToIssue" }[failed.message] || (/active head/.test(failed.message) ? "lastHead" : "saveError"));
+      error.textContent = t({ balance: "overPaid", amount: "badAmount", none: "noneToIssue", reason: "needReason" }[failed.message] || (/active head/.test(failed.message) ? "lastHead" : "saveError"));
     } else { toast(t("saved")); onCancel(); }
   };
   box.append(form);
@@ -547,7 +554,7 @@ async function studentForm(box) {
   formView(box, [
     ["personal", [["name","text",true],["father_name","text"],["date_of_birth","date"]]],
     ["enrolment", [["class_id","select",true, x.classRows.filter(c => c.active || c.id === row.class_id).map(c => [c.id, c.name])],["admission_date","date"],["student_no","auto"]]],
-    ["guardian", [["guardian_name","text"],["guardian_phone","tel"],["address","text"],["active","bool"]]]
+    ["guardian", [["guardian_name","text"],["guardian_phone","tel"],["address","text"]]]
   ], row, values => write("students", "id", row, values), () => go("students", row.id != null ? { id: row.id } : {}));
 }
 
