@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "1.2.2";
+const APP_VERSION = "1.3.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -12,6 +12,7 @@ if (authError) history.replaceState(null, "", location.pathname);
 const $ = id => document.getElementById(id);
 const SCREENS = ["status","update","offline","login","app"];
 let screen = "status", latest = APP_VERSION, client = null, user = null, role = null, msgKey = "", channel = null;
+let guest = false;
 let view = { page: "home", edit: null, query: "" }, drawing = 0, timer = 0;
 let lang = "ur";
 try { if (localStorage.getItem("lang") === "en") lang = "en"; } catch (e) {}
@@ -51,6 +52,7 @@ function h(tag, props = {}, ...kids) {
 }
 
 async function rows(table, order, ascending = true, limit = 1000) {
+  if (guest) return DEMO[table];
   const { data, error } = await client.from(table).select("*").order(order, { ascending }).limit(limit);
   if (error) throw error;
   return data;
@@ -88,7 +90,8 @@ async function drawHome(box) {
   const cards = h("div", { className: "cards" });
   for (const page of PAGES[role]) {
     let count = null;
-    if (page !== "log") {
+    if (page !== "log" && guest) count = DEMO[ENTITIES[page].table].length;
+    else if (page !== "log") {
       let q = client.from(ENTITIES[page].table).select("*", { count: "exact", head: true });
       if (page !== "assignments") q = q.eq("active", true);
       const res = await q;
@@ -102,7 +105,7 @@ async function drawHome(box) {
 }
 
 async function drawList(box) {
-  const page = view.page, def = ENTITIES[page], head = role === "head";
+  const page = view.page, def = ENTITIES[page], head = role === "head" && !guest;
   const x = await lookups();
   const data = await rows(def.table, def.order);
   box.append(h("h2", { textContent: t(page) }));
@@ -202,8 +205,9 @@ function render() {
   document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
   $("langBtn").textContent = lang === "ur" ? "English" : "اردو";
   $("msg").textContent = [msgKey ? t(msgKey) : "", authError].filter(Boolean).join(" — ");
-  $("role").textContent = role ? t(role) : "";
+  $("role").textContent = guest ? t("guest") : role ? t(role) : "";
   $("who").textContent = user ? user.email : "";
+  $("demoNote").hidden = !guest;
 }
 
 // The choice is kept on this device and, once signed in, on the user's account.
@@ -238,7 +242,7 @@ function loadScript(src) {
 }
 
 function toLogin(key = "") {
-  user = null; role = null; msgKey = key;
+  user = null; role = null; guest = false; msgKey = key;
   if (channel) { client.removeChannel(channel); channel = null; }
   $("view").replaceChildren();
   render(); show("login");
@@ -294,7 +298,12 @@ $("loginBtn").onclick = () => client.auth.signInWithOAuth({
   provider: "google",
   options: { redirectTo: location.origin + location.pathname }
 });
-$("logoutBtn").onclick = async () => { await client.auth.signOut(); toLogin(); };
+$("logoutBtn").onclick = async () => { if (!guest) await client.auth.signOut(); toLogin(); };
+// Guest mode: the Head Admin screens over sample data, read-only, with no database access.
+$("guestBtn").onclick = () => {
+  guest = true; role = "head"; msgKey = "";
+  render(); show("app"); go("home");
+};
 
 // Re-check when the app comes back to the screen, and every 5 minutes.
 async function recheck() {
