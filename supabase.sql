@@ -9,3 +9,6 @@ alter table public.allowed_users enable row level security;
 create policy "read own role" on public.allowed_users
   for select to authenticated
   using (email = lower(auth.jwt() ->> 'email'));
+
+-- New tables are not exposed automatically: allow signed-in users to read (RLS still applies).
+grant select on public.allowed_users to authenticated;
