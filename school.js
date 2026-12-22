@@ -138,7 +138,7 @@ function receiptDoc(p, i, s, x) {
     stamp: stampFor(0, 1),
     blocks: [
       { type: "pairs", items: [[t("student"), s.name], [t("student_no"), ltr(s.student_no)], [t("father_name"), s.father_name], [t("class_id"), x.classes[s.class_id]],
-        [t("invoice"), ltr(i.invoice_no)], [t("description"), feeTitle(i) + " — " + monthName(i.month)], [t("method"), t(p.method)], [t("receivedBy"), p.received_by ? ltr(p.received_by) : ""]] },
+        [t("invoice"), ltr(i.invoice_no)], [t("description"), feeTitle(i) + " — " + monthName(i.month)], [t("method"), t(p.method)], [t("receivedBy"), nameOf(p.received_by)]] },
       { type: "totals", items: [[t("received"), money(p.amount)]] },
       { type: "sign", labels: [t("receivedBy"), t("guardian")] }
     ]
@@ -177,7 +177,7 @@ async function invoiceView(box, x, students) {
     side.append(h("h3", { textContent: t("collectFee") }), form);
   }
   side.append(card(t("payments"), payments.length ? payments.map(p => h("div", { className: "line" },
-    h("div", {}, h("b", { textContent: money(p.amount) }), h("small", { className: "block", textContent: [ltr(p.receipt_no), day(p.paid_on), t(p.method)].join(" · ") })),
+    h("div", {}, h("b", { textContent: money(p.amount) }), h("small", { className: "block", textContent: [ltr(p.receipt_no), day(p.paid_on), t(p.method), nameOf(p.received_by)].filter(Boolean).join(" · ") })),
     h("span", { className: "rowBtns" }, pdfButton("receipt", "receipt " + p.receipt_no, () => receiptDoc(p, i, s, x)),
       role === "head" && !guest ? btn(t("cancelRecord"), "outline", async () => { if (await remove("fee_payments", p.id)) draw(); }) : null)))
     : emptyState("fees", t("noPayments"))));
@@ -567,7 +567,7 @@ function feeText(setup, s, kind) {
   return concession === "full" ? money(amount) : t("con_" + concession) + (concession === "free" ? "" : "  " + money(amount));
 }
 
-const stampFor = (due, paid) => due <= 0 ? { text: t("stampPaid"), color: "#167c68" } : paid > 0 ? { text: t("stampPartial"), color: "#a77b16" } : null;
+const stampFor = (due, paid) => due <= 0 ? { text: t("stampPaid"), color: "#167c68" } : paid > 0 ? { text: t("stampPartial"), color: "#a77b16" } : { text: t("unpaid"), color: "#b4423c" };
 
 // The copy handed to the payer: what was paid now, what is still owed, and a stamp.
 function paidDoc(s, x, lines, date, method) {
@@ -575,7 +575,7 @@ function paidDoc(s, x, lines, date, method) {
   return {
     title: t("paidInvoice"), subtitle: lines.map(l => ltr(l.receipt)).join("  "), stamp: stampFor(due, 1),
     blocks: [
-      { type: "pairs", items: [[t("student"), s.name], [t("father_name"), s.father_name], [t("student_no"), ltr(s.student_no)], [t("class_id"), x.classes[s.class_id]], [t("paid_on"), day(date)], [t("method"), t(method)]] },
+      { type: "pairs", items: [[t("student"), s.name], [t("father_name"), s.father_name], [t("student_no"), ltr(s.student_no)], [t("class_id"), x.classes[s.class_id]], [t("paid_on"), day(date)], [t("method"), t(method)], [t("receivedBy"), $("who").textContent]] },
       { type: "table", columns: [[t("invoice"), 1.6], [t("description"), 2.6], [t("amount"), 1.4], [t("received"), 1.4], [t("balance"), 1.4]],
         rows: lines.map(l => [ltr(l.invoice.invoice_no), feeTitle(l.invoice) + " — " + monthName(l.invoice.month), money(l.invoice.amount), money(l.now), money(l.due)]) },
       { type: "totals", items: [[t("received"), money(sum(l => l.now))], [t("balance"), money(due)]] },

@@ -141,7 +141,7 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp }) 
     // The stamp sits beside the totals, on the side the figures do not use.
     if (b.type === "totals" && stamp) {
       c.save();
-      c.translate(left(180, 0), y - 52);
+      c.translate(left(180, 0), y + 6);
       c.rotate(-0.25);
       c.strokeStyle = c.fillStyle = stamp.color; c.globalAlpha = .85; c.lineWidth = 7;
       c.strokeRect(-150, -60, 300, 120); c.lineWidth = 2; c.strokeRect(-138, -48, 276, 96);

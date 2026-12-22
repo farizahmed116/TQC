@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.2.0";
+const APP_VERSION = "2.3.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -68,7 +68,21 @@ const ICONS = {
 
 const text = v => v == null ? "" : String(v);
 const byId = list => Object.fromEntries(list.map(r => [r.id, r.name]));
-const userName = u => u.full_name || u.email;
+// People are always shown by name; email addresses are only for signing in.
+let staff = {};
+const nameOf = email => !email ? "" : staff[String(email).toLowerCase()] ||
+  (user && String(email).toLowerCase() === user.email.toLowerCase() ? $("who").textContent : t("staffMember"));
+const userName = u => u.full_name || staff[u.email] || t(u.role || "staffMember");
+async function loadStaff() {
+  staff = {};
+  try {
+    if (guest) for (const u of DEMO.allowed_users) staff[u.email] = u.full_name;
+    else if (role === "head" || role === "accountant") {
+      const { data } = await client.rpc("staff_names");
+      for (const u of data || []) if (u.full_name) staff[u.email] = u.full_name;
+    }
+  } catch (e) {}
+}
 const locale = () => lang === "ur" ? "ur-PK-u-ca-gregory-nu-latn" : "en-GB";
 const day = v => v ? new Date(v).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" }) : "—";
 const canEdit = () => role === "head" && !guest;
@@ -163,6 +177,7 @@ async function countOf(name, teachersOnly) {
 // Names used to label ids. The database only returns what this role may read.
 async function lookups() {
   const x = {};
+  await loadStaff();
   x.classRows = await rows("classes", "name"); x.classes = byId(x.classRows);
   x.subjectRows = role === "accountant" ? [] : await rows("subjects", "name"); x.subjects = byId(x.subjectRows);
   x.links = role === "accountant" ? [] : await rows("assignments", "id");
@@ -207,8 +222,8 @@ async function draw(fresh) {
 function logLine(r) {
   const d = r.new_data || r.old_data || {};
   return {
-    what: [t(r.table_name), d.invoice_no || d.receipt_no || d.name || d.full_name || d.email || d.teacher_email, t(r.action)].filter(Boolean).join(" · "),
-    by: text(r.user_email), at: new Date(r.at).toLocaleString(locale())
+    what: [t(r.table_name), d.invoice_no || d.receipt_no || d.name || d.full_name || nameOf(d.email || d.teacher_email), t(r.action)].filter(Boolean).join(" · "),
+    by: nameOf(r.user_email), at: new Date(r.at).toLocaleString(locale())
   };
 }
 const logRow = r => {
@@ -348,7 +363,7 @@ const VIEWS = {
       const chips = (label, ids, names, kind) => h("div", { className: "chipsRow" }, h("small", { textContent: label }),
         h("span", {}, [...new Set(ids.filter(Boolean))].map(id => badge(names[id] || "", kind))));
       return h("div", { className: "panel person" },
-        h("div", { className: "personHead" }, avatar(userName(u)), h("div", {}, h("b", { textContent: userName(u) }), h("small", { textContent: u.email, dir: "ltr" })), statusBadge(u.active)),
+        h("div", { className: "personHead" }, avatar(userName(u)), h("div", {}, h("b", { textContent: userName(u) })), statusBadge(u.active)),
         chips(t("classes"), links.map(a => a.class_id), x.classes, "navy"),
         chips(t("subjects"), links.map(a => a.subject_id), x.subjects, "gold"),
         links.length ? h("div", { className: "chipsRow" }, h("small", { textContent: t("classTimes") }),
@@ -407,6 +422,7 @@ const VIEWS = {
   },
 
   async log(box) {
+    await loadStaff();
     const data = await rows("activity_log", "id", false, {}, 100);
     box.append(card(null, data.length ? data.map(logRow) : emptyState("log", t("empty"))));
   },
@@ -662,7 +678,7 @@ function render() {
   document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === lang));
   $("msg").textContent = [msgKey ? t(msgKey) : "", authError].filter(Boolean).join(" — ");
   $("role").textContent = guest ? t("guest") : role ? t(role) : "";
-  $("who").textContent = guest ? t("guest") : fullName || (user ? user.email.split("@")[0] : "");
+  $("who").textContent = guest ? t("guest") : fullName || (user ? (user.user_metadata && user.user_metadata.full_name) || t(role || "staffMember") : "");
   if (guest) $("role").textContent = t("head");
   $("meAvatar").textContent = Array.from($("who").textContent)[0] || "";
   $("sideName").textContent = $("who").textContent;
