@@ -177,6 +177,13 @@ dialog::backdrop{background:#142b4588}
 .panel .stats{margin:0}
 .panel .stat{box-shadow:none}
 
+.slot{padding:8px 0;border-bottom:1px solid var(--gray)}
+.lesson span{display:flex;align-items:center;gap:6px}
+.lesson bdi{white-space:nowrap}
+.lesson.now{background:#e3f2ee;border-radius:8px;padding:8px}
+.person .rowBtns{margin-top:auto;justify-content:flex-start}
+.person .line{font-size:.92em;padding:4px 0;border:0}
+
 /* App mode: phone layout */
 html.app body:not(.in){display:block;background:url(pattern.svg),var(--bg)}
 html.app body:not(.in) main{min-height:0;justify-content:flex-start;padding-top:20px}

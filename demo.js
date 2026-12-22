@@ -12,7 +12,7 @@ const DEMO = {
     {email:"teacher@example.com",full_name:"Sample Teacher",role:"teacher",active:true},
     {email:"accountant@example.com",full_name:"Sample Accountant",role:"accountant",active:true}
   ],
-  assignments: [{id:1,teacher_email:"teacher@example.com",class_id:1,subject_id:1}],
+  assignments: [{id:1,teacher_email:"teacher@example.com",class_id:1,subject_id:1,start_time:"08:00",end_time:"08:45"}],
   activity_log: [{id:1,at:"2026-01-01T09:00:00Z",user_email:"head@example.com",action:"INSERT",table_name:"students",new_data:{name:"Sample Student A"}}]
 };
 

@@ -254,6 +254,16 @@ create policy invoice_remove on public.fee_invoices for delete to authenticated 
 drop policy if exists payment_remove on public.fee_payments;
 create policy payment_remove on public.fee_payments for delete to authenticated using (my_role() = 'head');
 
+-- Class times: each teacher's daily start and end time per class and subject.
+alter table public.assignments add column if not exists start_time time;
+alter table public.assignments add column if not exists end_time time;
+alter table public.assignments drop constraint if exists assignments_times;
+alter table public.assignments add constraint assignments_times check (end_time > start_time);
+grant update (start_time, end_time) on public.assignments to authenticated;
+drop policy if exists assignments_edit on public.assignments;
+create policy assignments_edit on public.assignments for update to authenticated
+  using (my_role() = 'head') with check (my_role() = 'head');
+
 -- Live updates on every screen.
 do $$ declare t text; begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then

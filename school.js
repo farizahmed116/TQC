@@ -257,3 +257,54 @@ async function studentExtras(box, r, x, toolbar) {
     ]
   })));
 }
+
+// Class times. Each assignment repeats daily between its start and end time.
+const hm = v => text(v).slice(0, 5);
+const clock = v => v ? new Date("2000-01-01T" + hm(v)).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+const timeRange = a => a.start_time && a.end_time ? ltr(clock(a.start_time) + " – " + clock(a.end_time)) : t("noTime");
+const byTime = (a, b) => (hm(a.start_time) || "99").localeCompare(hm(b.start_time) || "99");
+const lessonName = (a, x) => [x.subjects[a.subject_id], x.classes[a.class_id]].filter(Boolean).join(" — ");
+
+function todayClasses(links, x) {
+  const d = new Date(), now = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  return card(t("todayClasses"), links.length ? [...links].sort(byTime).map(a => {
+    const running = a.start_time && hm(a.start_time) <= now && now < hm(a.end_time);
+    return h("div", { className: "line lesson" + (running ? " now" : "") },
+      h("b", { textContent: lessonName(a, x), dir: "auto" }),
+      h("span", {}, running ? badge(t("now"), "ok") : null, h("bdi", { textContent: timeRange(a) })));
+  }) : emptyState("classes", t("empty")));
+}
+
+// The Head Admin sets the times for one teacher.
+async function timesForm(box) {
+  const x = await lookups(), u = x.users.find(r => r.email === view.times);
+  const links = x.links.filter(a => a.teacher_email === view.times).sort(byTime);
+  if (!u || !links.length) return go("teachers");
+  const fields = links.map(a => {
+    const make = (v, label) => h("input", { type: "time", value: hm(v), ariaLabel: label });
+    return { a, start: make(a.start_time, t("startTime")), end: make(a.end_time, t("endTime")) };
+  });
+  const error = h("p", { className: "error", role: "alert" });
+  const save = h("button", { type: "submit", className: "primary" }, icon("check"), h("span", { textContent: t("save") }));
+  const form = h("form", {}, card(t("classTimes") + " — " + userName(u), fields.map(f => h("div", { className: "slot" },
+    h("b", { textContent: lessonName(f.a, x), dir: "auto" }),
+    h("div", { className: "filters" }, h("label", { className: "pick" }, h("small", { textContent: t("startTime") }), f.start),
+      h("label", { className: "pick" }, h("small", { textContent: t("endTime") }), f.end))))),
+    error, h("div", { className: "actions" }, btn(t("back"), "outline", () => go("teachers")), save));
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const set = fields.filter(f => f.start.value || f.end.value).sort((p, q) => p.start.value.localeCompare(q.start.value));
+    if (set.some(f => !f.start.value || !f.end.value || f.end.value <= f.start.value)) return error.textContent = t("badTime");
+    if (set.some((f, i) => i && f.start.value < set[i - 1].end.value)) return error.textContent = t("timeClash");
+    save.disabled = true;
+    for (const f of fields) {
+      const values = { start_time: f.start.value || null, end_time: f.end.value || null };
+      if (hm(f.a.start_time) === f.start.value && hm(f.a.end_time) === f.end.value) continue;
+      const { error: failed } = await client.from("assignments").update(values).eq("id", f.a.id);
+      if (failed) { save.disabled = false; return error.textContent = t("dbUpdate"); }
+    }
+    toast(t("saved"));
+    go("teachers");
+  };
+  box.append(form);
+}

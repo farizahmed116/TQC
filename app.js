@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "1.8.1";
+const APP_VERSION = "1.9.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -250,6 +250,7 @@ const VIEWS = {
         ["subjects", t("assignedSubjects"), new Set(mine.map(a => a.subject_id).filter(Boolean)).size]]));
       const lines = x.classRows.filter(c => c.active).map(c => h("div", { className: "line" }, h("b", { textContent: c.name }),
         h("span", {}, x.subjectRows.filter(s => s.class_id === c.id && s.active).map(s => badge(s.name, "gold")))));
+      box.append(todayClasses(mine, x));
       box.append(card(t("classesSubjects"), lines.length ? lines : emptyState("classes", t("empty"))));
       return;
     }
@@ -330,6 +331,7 @@ const VIEWS = {
 
   async teachers(box) {
     if (view.edit) return userForm(box, true);
+    if (view.times) return timesForm(box);
     const x = await lookups();
     if (canEdit()) box.append(h("div", { className: "toolbar" }, btn(t("addTeacher"), "primary", () => go("teachers", { edit: {} }), "plus")));
     const teachers = x.users.filter(u => u.role === "teacher");
@@ -342,7 +344,10 @@ const VIEWS = {
         h("div", { className: "personHead" }, avatar(userName(u)), h("div", {}, h("b", { textContent: userName(u) }), h("small", { textContent: u.email, dir: "ltr" })), statusBadge(u.active)),
         chips(t("classes"), links.map(a => a.class_id), x.classes, "navy"),
         chips(t("subjects"), links.map(a => a.subject_id), x.subjects, "gold"),
-        canEdit() ? btn(t("edit"), "outline", () => go("teachers", { edit: u })) : null);
+        links.length ? h("div", { className: "chipsRow" }, h("small", { textContent: t("classTimes") }),
+          [...links].sort(byTime).map(a => h("div", { className: "line" }, h("span", { textContent: lessonName(a, x), dir: "auto" }), h("bdi", { textContent: timeRange(a) })))) : null,
+        canEdit() ? h("div", { className: "rowBtns" }, btn(t("edit"), "outline", () => go("teachers", { edit: u })),
+          links.length ? btn(t("setTimes"), "outline", () => go("teachers", { times: u.email })) : null) : null);
     })));
   },
 
@@ -546,7 +551,7 @@ async function userForm(box, teacher) {
   fields.push(["active","bool"]);
   if (teacher) fields.push(["classIds","chips",false, x.classRows.filter(c => c.active).map(c => [c.id, c.name])],
     ["subjectIds","chips",false, x.subjectRows.filter(s => s.active).map(s => [s.id, s.name + " — " + text(x.classes[s.class_id])])]);
-  let saved = row;
+  let saved = row, assigned = false;
   formView(box, [["details", fields]], start, async values => {
     const { classIds, subjectIds, ...account } = values;
     if (teacher) account.role = "teacher";
@@ -554,8 +559,12 @@ async function userForm(box, teacher) {
     if (failed) return failed;
     // If assigning fails, a second try must update the account instead of adding it again.
     saved = { ...saved, ...account };
-    if (teacher) return assign(saved.email, classIds, subjectIds, x);
-  }, () => go(page));
+    if (teacher) {
+      const error = await assign(saved.email, classIds, subjectIds, x);
+      if (!error) assigned = classIds.length + subjectIds.length > 0;
+      return error;
+    }
+  }, () => assigned ? go("teachers", { times: saved.email }) : go(page));
 }
 
 async function logout() { if (!guest) await client.auth.signOut({ scope: "local" }); toLogin(); }
@@ -624,7 +633,7 @@ function listen() {
   if (channel) return;
   channel = client.channel("db").on("postgres_changes", { event: "*", schema: "public" }, () => {
     clearTimeout(timer);
-    timer = setTimeout(() => { if (!view.edit && !document.querySelector("dialog") && !document.activeElement.matches("input,select")) draw(); }, 500);
+    timer = setTimeout(() => { if (!view.edit && !view.times && !document.querySelector("dialog") && !document.activeElement.matches("input,select")) draw(); }, 500);
   }).subscribe();
 }
 
