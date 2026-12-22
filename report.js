@@ -11,7 +11,7 @@ function loadImage(src) {
 
 // blocks: {type:"pairs",title,items:[[label,value]]} | {type:"table",title,columns:[[label,width]],rows} |
 //         {type:"totals",items} | {type:"sign",labels}
-async function drawPages({ title, subtitle, blocks, landscape, sample }) {
+async function drawPages({ title, subtitle, blocks, landscape, sample, stamp }) {
   const rtl = lang === "ur", family = PDF_FONTS[lang];
   await Promise.allSettled([document.fonts.load("24px " + family, rtl ? "ابجد" : "abc"), document.fonts.load("700 24px " + family, rtl ? "ابجد" : "abc")]);
   const logo = await loadImage("icon-192.png");
@@ -137,6 +137,17 @@ async function drawPages({ title, subtitle, blocks, landscape, sample }) {
         write(label, s, 340, y + 8, 18, { align: "center", color: "#5d6b7e" });
       });
       y += 60;
+    }
+    // The stamp sits beside the totals, on the side the figures do not use.
+    if (b.type === "totals" && stamp) {
+      c.save();
+      c.translate(left(180, 0), y - 52);
+      c.rotate(-0.25);
+      c.strokeStyle = c.fillStyle = stamp.color; c.globalAlpha = .85; c.lineWidth = 7;
+      c.strokeRect(-150, -60, 300, 120); c.lineWidth = 2; c.strokeRect(-138, -48, 276, 96);
+      c.font = "700 " + (rtl ? 50 : 46) + "px " + family; c.textAlign = "center"; c.textBaseline = "middle"; c.direction = rtl ? "rtl" : "ltr";
+      c.fillText(stamp.text, 0, 0);
+      c.restore();
     }
     y += 22;
   }

@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.1.0";
+const APP_VERSION = "2.2.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -213,7 +213,7 @@ function logLine(r) {
 }
 const logRow = r => {
   const line = logLine(r);
-  const name = { allowed_users: "teachers", assignments: "teachers", fee_invoices: "fees", fee_payments: "fees" }[r.table_name] || r.table_name;
+  const name = { allowed_users: "teachers", assignments: "teachers", fee_invoices: "fees", fee_payments: "fees", class_fees: "fees", student_fees: "fees", test_marks: "marks" }[r.table_name] || r.table_name;
   return h("div", { className: "act" }, h("i", {}, icon(ICONS[name] ? name : "log")),
     h("div", {}, h("b", { textContent: line.what }), h("small", { textContent: line.by })), h("time", { textContent: line.at }));
 };
@@ -360,16 +360,17 @@ const VIEWS = {
 
   async classes(box) {
     if (view.promote) return promoteView(box);
-    if (view.edit) return simpleForm(box, "classes", [["name","text",true],["active","bool"]]);
+    if (view.edit) return classForm(box);
     const x = await lookups(), students = await rows("students", "name");
     if (canEdit()) box.append(h("div", { className: "toolbar" },
       btn(t("promote"), "outline", () => go("classes", { promote: true })), btn(t("addSubject"), "outline", () => go("subjects", { edit: {} }), "plus"), btn(t("addClass"), "primary", () => go("classes", { edit: {} }), "plus")));
     const teacherOf = c => x.links.filter(a => a.class_id === c.id).map(a => x.users.find(u => u.email === a.teacher_email)).filter(Boolean).map(userName);
-    const headings = [t("class_id"), t("students"), ...(role === "head" ? [t("teacher")] : []), t("status")];
+    const setup = role === "head" ? await feeSetup() : null;
+    const headings = [t("class_id"), t("students"), ...(role === "head" ? [t("teacher")] : []), ...(setup ? [t("monthlyFee")] : []), t("status")];
     const classTable = x.classRows.length ? table(headings, x.classRows.map(c => ({
       off: !c.active, open: canEdit() ? () => go("classes", { edit: c }) : null,
       cells: [h("b", { textContent: c.name }), String(students.filter(s => s.class_id === c.id && s.active !== false).length),
-        ...(role === "head" ? [[...new Set(teacherOf(c))].join("، ") || "—"] : []), statusBadge(c.active)]
+        ...(role === "head" ? [[...new Set(teacherOf(c))].join("، ") || "—"] : []), ...(setup ? [money((setup.classes[c.id] || {}).tuition_fee)] : []), statusBadge(c.active)]
     }))) : emptyState("classes", t("empty"));
     box.append(h("div", { className: "panels" }, card(t("classes"), classTable), card(t("subjects"), subjectTable(x))));
   },
@@ -502,8 +503,9 @@ function formView(box, sections, row, onSave, onCancel) {
     if (type === "select") input = h("select", {}, h("option", { value: "", textContent: "—" }), options.map(([value, textContent]) => h("option", { value, textContent })));
     else input = h("input", { type: type === "auto" ? "text" : type, dir: "auto" });
     input.value = text(row[name]);
+    input.name = name;
     input.required = !!required;
-    if (type === "number") Object.assign(input, { min: "1", step: "any", inputMode: "decimal", dir: "ltr" });
+    if (type === "number") Object.assign(input, { min: /_custom$|_fee$/.test(name) ? "0" : "1", step: "any", inputMode: "decimal", dir: "ltr" });
     if (type === "auto") { input.disabled = true; input.placeholder = t("auto"); }
     else {
       // The email is the account's identity, so it cannot be edited.
@@ -549,13 +551,62 @@ function simpleForm(box, name, fields) {
   formView(box, [["details", fields]], row, values => write(name, "id", row, values), () => go(page));
 }
 
+async function classForm(box) {
+  const row = view.edit, setup = await feeSetup();
+  const fees = setup && setup.classes[row.id] || {};
+  let saved = row;
+  formView(box, [["details", [["name","text",true],["active","bool"]]], ...(setup ? [["fees", [["admission_fee","number"],["tuition_fee","number"]]]] : [])],
+    { ...row, admission_fee: fees.admission_fee == null ? "" : Number(fees.admission_fee), tuition_fee: fees.tuition_fee == null ? "" : Number(fees.tuition_fee) },
+    async ({ admission_fee, tuition_fee, ...values }) => {
+      const q = client.from("classes");
+      const { data, error } = await (saved.id === undefined ? q.insert(values) : q.update(values).eq("id", saved.id)).select();
+      if (error) return error;
+      saved = data[0];
+      if (setup) return (await client.from("class_fees").upsert([{ class_id: saved.id, admission_fee, tuition_fee }], { onConflict: "class_id" })).error;
+    }, () => go("classes"));
+}
+
 async function studentForm(box) {
-  const x = await lookups(), row = view.edit;
+  const x = await lookups(), row = view.edit, setup = await feeSetup();
+  const own = setup && setup.students[row.id] || {};
+  const choices = CONCESSIONS.map(k => [k, t("con_" + k)]);
+  const start = { ...row, admission: own.admission || "full", tuition: own.tuition || "full",
+    admission_custom: own.admission_custom ? Number(own.admission_custom) : "", tuition_custom: own.tuition_custom ? Number(own.tuition_custom) : "" };
+  let saved = row;
+  const fresh = row.id === undefined;
   formView(box, [
     ["personal", [["name","text",true],["father_name","text"],["date_of_birth","date"]]],
     ["enrolment", [["class_id","select",true, x.classRows.filter(c => c.active || c.id === row.class_id).map(c => [c.id, c.name])],["admission_date","date"],["student_no","auto"]]],
-    ["guardian", [["guardian_name","text"],["guardian_phone","tel"],["address","text"]]]
-  ], row, values => write("students", "id", row, values), () => go("students", row.id != null ? { id: row.id } : {}));
+    ["guardian", [["guardian_name","text"],["guardian_phone","tel"],["address","text"]]],
+    ...(setup ? [["feeDetails", [["admission","select",true,choices],["admission_custom","number"],["tuition","select",true,choices],["tuition_custom","number"]]]] : [])
+  ], start, async ({ admission, admission_custom, tuition, tuition_custom, ...values }) => {
+    const q = client.from("students");
+    const { data, error } = await (saved.id === undefined ? q.insert(values) : q.update(values).eq("id", saved.id)).select();
+    if (error) return error;
+    saved = data[0];
+    if (!setup) return;
+    const fees = { student_id: saved.id, admission, admission_custom, tuition, tuition_custom };
+    const failed = (await client.from("student_fees").upsert([fees], { onConflict: "student_id" })).error;
+    if (failed || !fresh) return failed;
+    // A new admission gets its admission fee invoice straight away.
+    const amount = feeAmount((setup.classes[saved.class_id] || {}).admission_fee, admission, admission_custom);
+    if (!amount) return;
+    const made = await rows("fee_invoices", "id", true, { eq: { student_id: saved.id, title: "admission" } });
+    if (!made.length) return (await client.from("fee_invoices").insert({ student_id: saved.id, month: thisMonth() + "-01", title: "admission", amount })).error;
+  }, () => go("students", saved.id != null ? { id: saved.id } : {}));
+  if (!setup) return;
+  // Show what the chosen class and concessions come to, as they are picked.
+  const form = box.querySelector("form"), preview = h("p", { className: "feePreview" });
+  const update = () => {
+    const f = form.elements, cls = setup.classes[f.class_id.value] || {};
+    for (const kind of ["admission", "tuition"]) f[kind + "_custom"].closest("label").hidden = f[kind].value !== "custom";
+    preview.textContent = t("admissionFee") + ": " + money(feeAmount(cls.admission_fee, f.admission.value, f.admission_custom.value)) +
+      "    " + t("monthlyFee") + ": " + money(feeAmount(cls.tuition_fee, f.tuition.value, f.tuition_custom.value));
+  };
+  form.querySelector(".actions").before(preview);
+  form.addEventListener("input", update);
+  form.addEventListener("change", update);
+  update();
 }
 
 // Bring a teacher's assignment rows in line with the chosen classes and subjects.
