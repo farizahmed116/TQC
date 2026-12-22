@@ -1,5 +1,13 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.2.1";
+
+// Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
+let authError = "";
+for (const part of [location.search.slice(1), location.hash.slice(1)]) {
+  const p = new URLSearchParams(part);
+  authError = authError || p.get("error_description") || p.get("error") || "";
+}
+if (authError) history.replaceState(null, "", location.pathname);
 
 const $ = id => document.getElementById(id);
 const SCREENS = ["status","update","offline","login","app"];
@@ -193,7 +201,7 @@ function render() {
   document.title = t("title");
   document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
   $("langBtn").textContent = lang === "ur" ? "English" : "اردو";
-  $("msg").textContent = msgKey ? t(msgKey) : "";
+  $("msg").textContent = [msgKey ? t(msgKey) : "", authError].filter(Boolean).join(" — ");
   $("role").textContent = role ? t(role) : "";
   $("who").textContent = user ? user.email : "";
 }
@@ -255,7 +263,7 @@ async function start() {
       client = supabase.createClient(CONFIG.url, CONFIG.key);
     }
     const { data: { session } } = await client.auth.getSession();
-    if (!session) { toLogin(); return; }
+    if (!session) { toLogin(authError ? "error" : ""); return; }
     const email = session.user.email.toLowerCase();
     const { data, error } = await client.from("allowed_users").select("*").eq("email", email).maybeSingle();
     if (error) throw error;
@@ -264,7 +272,7 @@ async function start() {
       toLogin("notAllowed");
       return;
     }
-    user = session.user; role = data.role; msgKey = "";
+    user = session.user; role = data.role; msgKey = ""; authError = "";
     const saved = user.user_metadata && user.user_metadata.lang;
     if (saved === "ur" || saved === "en") setLang(saved, false); else setLang(lang);
     if (await isCurrent()) { show("app"); listen(); go("home"); }
