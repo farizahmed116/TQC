@@ -3,220 +3,44 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#14663a">
+<meta name="theme-color" content="#0b2350">
 <title>TQC</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;700&family=Inter:wght@400;700&display=swap">
-<style>
-  body{margin:0;background:#f2f5f3;text-align:center}
-  html[lang=ur] body,html[lang=ur] button{font-family:"Noto Naskh Arabic",serif;line-height:1.8}
-  html[lang=en] body,html[lang=en] button{font-family:Inter,system-ui,sans-serif;line-height:1.5}
-  header{background:#14663a;color:#fff;padding:12px 20px 20px}
-  h1{margin:0;font-size:22px}
-  #langBar{display:flex;justify-content:flex-end}
-  section{padding:20px}
-  button{font-size:17px;padding:14px 18px;border:0;border-radius:12px;background:#14663a;color:#fff}
-  #langBtn{background:#fff;color:#14663a;font-size:15px;padding:6px 14px}
-  #menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
-  #menu button{background:#fff;color:#111;padding:26px 8px}
-  .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0}
-  .row button[aria-pressed=false]{background:#fff;color:#111}
-  [hidden]{display:none !important}
-</style>
+<link rel="stylesheet" href="style.css?v=1.2.0">
 </head>
 <body>
 <header>
-  <div id="langBar"><button id="langBtn"></button></div>
-  <img src="icon-192.png" alt="TQC" width="96" height="96" style="border-radius:20px">
+  <img src="icon-192.png" alt="TQC" width="56" height="56">
   <h1 data-t="title"></h1>
+  <button id="langBtn"></button>
 </header>
-
+<main>
 <section id="status" data-t="wait"></section>
-
 <section id="update" hidden>
-  <h2 data-t="updateTitle"></h2>
-  <p data-t="updateText"></p>
+  <h2 data-t="updateTitle"></h2><p data-t="updateText"></p>
   <button id="updateBtn" data-t="updateBtn"></button>
 </section>
-
 <section id="offline" hidden>
-  <p data-t="offline"></p>
-  <button id="retryBtn" data-t="retry"></button>
+  <p data-t="offline"></p><button id="retryBtn" data-t="retry"></button>
 </section>
-
 <section id="login" hidden>
   <p data-t="loginText"></p>
   <button id="loginBtn" data-t="loginBtn"></button>
   <p id="msg"></p>
 </section>
-
 <section id="app" hidden>
-  <p><b id="role"></b><br><span id="who" dir="ltr"></span></p>
-  <div id="menu"></div>
+  <p class="who"><b id="role"></b> · <span id="who" dir="ltr"></span></p>
+  <div id="view"></div>
   <div class="row">
-    <button id="settingsBtn" data-t="settings"></button>
-    <button id="logoutBtn" data-t="logout"></button>
-  </div>
-  <div id="settingsPanel" hidden>
-    <h2 data-t="language"></h2>
-    <div class="row">
-      <button id="setUr" lang="ur">اردو</button>
-      <button id="setEn" lang="en">English</button>
-    </div>
+    <button id="homeBtn" data-t="home"></button>
+    <button id="logoutBtn" class="plain" data-t="logout"></button>
   </div>
 </section>
-
+</main>
 <script src="config.js?v=1.0.2"></script>
-<script>
-// Keep this equal to version.json. Change both on every release.
-const APP_VERSION = "1.1.0";
-
-const TEXT = {
-  ur: {
-    title:"TQC سکول مینجمنٹ", wait:"انتظار کریں…",
-    updateTitle:"نئی اپڈیٹ آ گئی ہے", updateText:"ایپ استعمال کرنے کے لیے پہلے اپڈیٹ کریں۔", updateBtn:"اپڈیٹ کریں",
-    offline:"اپڈیٹ چیک نہیں ہو سکی۔ انٹرنیٹ دیکھیں۔", retry:"دوبارہ کوشش کریں",
-    loginText:"صرف منظور شدہ ای میل سے لاگ اِن ہو سکتا ہے۔", loginBtn:"Google سے لاگ اِن کریں",
-    notSet:"لاگ اِن ابھی سیٹ نہیں ہوا۔", notAllowed:"اس ای میل کو اجازت نہیں ہے۔", error:"مسئلہ ہوا، دوبارہ کوشش کریں۔",
-    settings:"سیٹنگز", logout:"لاگ آؤٹ", language:"زبان", soon:"یہ حصہ ابھی بن رہا ہے۔",
-    head:"ہیڈ", teacher:"ٹیچر", attendance:"حاضری والا",
-    students:"طلبہ", teachers:"اساتذہ", marking:"حاضری", fees:"فیس", results:"نتائج", notices:"اعلانات"
-  },
-  en: {
-    title:"TQC School Management", wait:"Please wait…",
-    updateTitle:"A new update is available", updateText:"Please update before using the app.", updateBtn:"Update",
-    offline:"Could not check for updates. Check your internet.", retry:"Try again",
-    loginText:"Only approved email addresses can sign in.", loginBtn:"Sign in with Google",
-    notSet:"Sign-in is not set up yet.", notAllowed:"This email is not approved.", error:"Something went wrong. Please try again.",
-    settings:"Settings", logout:"Sign out", language:"Language", soon:"This section is still being built.",
-    head:"Head", teacher:"Teacher", attendance:"Attendance Officer",
-    students:"Students", teachers:"Teachers", marking:"Attendance", fees:"Fees", results:"Results", notices:"Announcements"
-  }
-};
-
-const ROLES = {
-  head:       ["students","teachers","marking","fees","results","notices"],
-  teacher:    ["students","results","notices"],
-  attendance: ["marking","notices"]
-};
-
-const $ = id => document.getElementById(id);
-const SCREENS = ["status","update","offline","login","app"];
-let screen = "status", latest = APP_VERSION, client = null;
-let user = null, role = null, msgKey = "";
-let lang = "ur";
-try { if (localStorage.getItem("lang") === "en") lang = "en"; } catch (e) {}
-
-const t = key => TEXT[lang][key];
-
-// Redraws every visible string, so switching needs no reload.
-function render() {
-  document.documentElement.lang = lang;
-  document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
-  document.title = t("title");
-  document.querySelectorAll("[data-t]").forEach(el => el.textContent = t(el.dataset.t));
-  $("langBtn").textContent = lang === "ur" ? "English" : "اردو";
-  $("setUr").setAttribute("aria-pressed", lang === "ur");
-  $("setEn").setAttribute("aria-pressed", lang === "en");
-  $("msg").textContent = msgKey ? t(msgKey) : "";
-  $("role").textContent = role ? t(role) : "";
-  $("who").textContent = user ? user.email : "";
-  $("menu").replaceChildren(...(role ? ROLES[role] : []).map(key => {
-    const b = document.createElement("button");
-    b.textContent = t(key);
-    b.onclick = () => alert(t("soon"));
-    return b;
-  }));
-}
-
-// The choice is kept on this device and, once signed in, on the user's account.
-function setLang(next, save = true) {
-  lang = next;
-  try { localStorage.setItem("lang", lang); } catch (e) {}
-  render();
-  if (save && client && user) client.auth.updateUser({ data: { lang } }).catch(() => {});
-}
-
-function show(name) {
-  screen = name;
-  SCREENS.forEach(s => $(s).hidden = s !== name);
-}
-
-async function isCurrent() {
-  try {
-    const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
-    if (!res.ok) throw new Error(res.status);
-    latest = (await res.json()).version;
-  } catch (e) { show("offline"); return false; }
-  if (latest !== APP_VERSION) { show("update"); return false; }
-  return true;
-}
-
-function loadScript(src) {
-  return new Promise((ok, fail) => {
-    const s = document.createElement("script");
-    s.src = src; s.onload = ok; s.onerror = fail;
-    document.head.appendChild(s);
-  });
-}
-
-function toLogin(key = "") {
-  user = null; role = null; msgKey = key;
-  $("settingsPanel").hidden = true;
-  render(); show("login");
-}
-
-async function start() {
-  show("status");
-  if (!await isCurrent()) return;
-  if (!CONFIG.url || !CONFIG.key) { toLogin("notSet"); $("loginBtn").disabled = true; return; }
-  try {
-    if (!client) {
-      await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
-      client = supabase.createClient(CONFIG.url, CONFIG.key);
-    }
-    const { data: { session } } = await client.auth.getSession();
-    if (!session) { toLogin(); return; }
-    const email = session.user.email.toLowerCase();
-    const { data, error } = await client.from("allowed_users")
-      .select("role").eq("email", email).maybeSingle();
-    if (error) throw error;
-    if (!data || !ROLES[data.role]) {
-      await client.auth.signOut();
-      toLogin("notAllowed");
-      return;
-    }
-    user = session.user; role = data.role; msgKey = "";
-    const saved = user.user_metadata && user.user_metadata.lang;
-    if (saved === "ur" || saved === "en") setLang(saved, false); else setLang(lang);
-    if (await isCurrent()) show("app");
-  } catch (e) {
-    toLogin("error");
-  }
-}
-
-$("langBtn").onclick = () => setLang(lang === "ur" ? "en" : "ur");
-$("setUr").onclick = () => setLang("ur");
-$("setEn").onclick = () => setLang("en");
-$("settingsBtn").onclick = () => $("settingsPanel").hidden = !$("settingsPanel").hidden;
-$("updateBtn").onclick = () => location.replace(location.pathname + "?v=" + encodeURIComponent(latest) + "&t=" + Date.now());
-$("retryBtn").onclick = start;
-$("loginBtn").onclick = () => client.auth.signInWithOAuth({
-  provider: "google",
-  options: { redirectTo: location.origin + location.pathname }
-});
-$("logoutBtn").onclick = async () => { await client.auth.signOut(); toLogin(); };
-
-// Re-check when the app comes back to the screen, and every 5 minutes.
-async function recheck() {
-  if (screen === "app" || screen === "login") await isCurrent();
-}
-document.addEventListener("visibilitychange", () => { if (!document.hidden) recheck(); });
-setInterval(recheck, 5 * 60 * 1000);
-
-render();
-start();
-</script>
+<script src="i18n.js?v=1.2.0"></script>
+<script src="app.js?v=1.2.0"></script>
 </body>
 </html>

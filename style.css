@@ -1,0 +1,27 @@
+:root{--navy:#0b2350;--green:#0f7a55;--gold:#d4a017;--bg:#f4f6f8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#14213d;text-align:center}
+html[lang=ur] body,html[lang=ur] button,html[lang=ur] input,html[lang=ur] select{font-family:"Noto Naskh Arabic",serif;line-height:1.8}
+html[lang=en] body,html[lang=en] button,html[lang=en] input,html[lang=en] select{font-family:Inter,system-ui,sans-serif;line-height:1.5}
+header{display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;padding:12px 16px;border-bottom:4px solid var(--gold)}
+header img{border-radius:12px}
+h1{margin:0;font-size:18px;flex:1;text-align:start}
+h2{font-size:20px;margin:8px 0 14px}
+main{max-width:720px;margin:0 auto}
+section{padding:16px}
+button{font-size:16px;padding:10px 16px;border:0;border-radius:10px;background:var(--green);color:#fff}
+button.plain,#langBtn{background:#fff;color:var(--navy);border:1px solid #cfd6e0}
+.who{margin:0 0 12px;font-size:14px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.card{background:#fff;color:var(--navy);border:0;border-top:4px solid var(--gold);border-radius:14px;padding:18px 8px;box-shadow:0 2px 8px #0b235018}
+.card b{display:block;font-size:28px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:10px 14px;margin:8px 0;text-align:start}
+.item small{display:block;color:#5b6b82}
+.item.off{opacity:.55}
+form{background:#fff;border-radius:14px;padding:14px;text-align:start}
+label{display:block;margin:10px 0 2px;font-size:14px}
+input,select{width:100%;padding:10px;border:1px solid #cfd6e0;border-radius:10px;font-size:16px;background:#fff}
+label.check input{width:auto;margin-inline-end:8px}
+.error{color:#b00020}
+[hidden]{display:none !important}
