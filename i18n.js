@@ -10,6 +10,7 @@ const TEXT = {
     add:"نیا شامل کریں", edit:"ترمیم", save:"محفوظ کریں", cancel:"واپس", remove:"ہٹائیں", sure:"کیا واقعی ہٹانا ہے؟", search:"تلاش کریں", empty:"ابھی کچھ نہیں ہے۔",
     name:"نام", full_name:"پورا نام", father_name:"والد کا نام", class_id:"کلاس", subject_id:"مضمون", guardian_phone:"سرپرست کا فون", address:"پتہ",
     email:"ای میل", role_field:"کردار", teacher_email:"ٹیچر", active:"فعال", inactive:"غیر فعال",
+    dashboard:"ڈیش بورڈ", welcome:"خوش آمدید", motto:"علم بہتر مستقبل کی کنجی ہے", today:"آج", byClass:"کلاس وار طلبہ", recent:"حالیہ سرگرمیاں", viewAll:"سب دیکھیں",
     saveError:"محفوظ نہیں ہو سکا۔ شاید یہ پہلے سے موجود ہے۔", dbUpdate:"ڈیٹا نہیں کھل سکا۔ شاید ڈیٹابیس کی اپڈیٹ (SQL) باقی ہے۔",
     lastHead:"کم از کم ایک فعال ہیڈ ایڈمن ضروری ہے۔",
     INSERT:"شامل کیا", UPDATE:"تبدیل کیا", DELETE:"ہٹایا", allowed_users:"صارف"
@@ -25,6 +26,7 @@ const TEXT = {
     add:"Add new", edit:"Edit", save:"Save", cancel:"Back", remove:"Remove", sure:"Remove this?", search:"Search", empty:"Nothing here yet.",
     name:"Name", full_name:"Full name", father_name:"Father's name", class_id:"Class", subject_id:"Subject", guardian_phone:"Guardian phone", address:"Address",
     email:"Email", role_field:"Role", teacher_email:"Teacher", active:"Active", inactive:"Inactive",
+    dashboard:"Dashboard", welcome:"Welcome back", motto:"Knowledge is the key to a better future", today:"Today", byClass:"Students by class", recent:"Recent activity", viewAll:"View all",
     saveError:"Could not save. It may already exist.", dbUpdate:"Could not load data. The database update (SQL) may still be needed.",
     lastHead:"At least one active Head Admin is required.",
     INSERT:"added", UPDATE:"changed", DELETE:"removed", allowed_users:"User"
