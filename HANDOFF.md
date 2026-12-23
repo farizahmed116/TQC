@@ -37,4 +37,4 @@
 4. Left for later by the owner: daily sabaq / sabqi / manzil record.
 
 ## Fee challans (TQC only)
-`challan.js`: one A4 per student (parent and office copy) from the Fees page. Enabled by `challan` (due day) and `receiptName` in `config.js`; Darul Furqan has neither.
+`challan.js`: one A4 per student (parent and office copy, side by side on a landscape page) from the Fees page. Enabled by `challan` (due day) and `receiptName` in `config.js`; Darul Furqan has neither.

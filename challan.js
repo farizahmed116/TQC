@@ -1,4 +1,4 @@
-// Monthly fee challan: one A4 page per student, parents' copy on top, office copy below.
+// Monthly fee challan: one A4 page per student, parents' copy and office copy in two columns.
 // Only schools with CONFIG.challan use it.
 const billName = () => CONFIG.receiptName || SCHOOL[lang].name;
 const dueDay = month => month + "-" + pad2(CONFIG.challan || 10);
@@ -19,12 +19,14 @@ async function drawChallans(list, month) {
   const rtl = lang === "ur", family = PDF_FONTS[lang];
   await Promise.allSettled([document.fonts.load("24px " + family, rtl ? "ابجد" : "abc"), document.fonts.load("700 24px " + family, rtl ? "ابجد" : "abc")]);
   const logo = await loadImage("logo.png?v=2.4.0");
-  const W = 1240, H = 1754, HALF = H / 2, M = 60, inner = W - 2 * M;
+  // A4 lying down: two columns side by side, parents' copy first in reading order.
+  const W = 1754, H = 1240, COL = W / 2, M = 40, inner = COL - 2 * M;
   // One canvas is reused, so a long list does not fill the phone's memory.
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   const c = canvas.getContext("2d"), pages = [];
-  const left = (s, w) => rtl ? W - M - s - w : M + s;
+  let x0 = 0;
+  const left = (s, w) => x0 + (rtl ? COL - M - s - w : M + s);
   const write = (str, s, w, mid, size, { bold, color = "#2b2c2e", align = "start" } = {}) => {
     let px = rtl ? size * 1.22 : size;
     const font = () => c.font = (bold ? "700 " : "400 ") + px + "px " + family;
@@ -34,68 +36,67 @@ async function drawChallans(list, month) {
     const x = left(s, w);
     c.fillText(str, align === "center" ? x + w / 2 : (align === "start") === !rtl ? x : x + w, mid, w);
   };
-  const rule = (y, color = "#dfe4ea") => { c.fillStyle = color; c.fillRect(M, y, inner, 1); };
-
-  const half = (e, top, copy) => {
-    write(billName(), 170, inner - 460, top + 55, 34, { bold: true, color: CONFIG.colors.navy });
-    write(SCHOOL[lang].address, 170, inner - 170, top + 103, 16, { color: "#5d6b7e" });
-    if (logo) {
-      const lw = Math.min(150, 90 * logo.width / logo.height), lh = lw * logo.height / logo.width;
-      c.drawImage(logo, left(0, lw), top + 72 - lh / 2, lw, lh);
+  // One row of a ruled table: cells are [text, width, options].
+  const row = (y, h, cells, fill) => {
+    let s = 0;
+    for (const [text, w, o = {}] of cells) {
+      const x = left(s, w);
+      if (fill) { c.fillStyle = fill; c.fillRect(x, y, w, h); }
+      c.strokeStyle = "#8a93a0"; c.lineWidth = 1.5; c.strokeRect(x, y, w, h);
+      write(text, s + 12, w - 24, y + h / 2, o.size || 19, o);
+      s += w;
     }
-    c.fillStyle = CONFIG.colors.navy; c.fillRect(left(inner - 270, 270), top + 30, 270, 50);
-    write(t(copy), inner - 270, 270, top + 55, 21, { bold: true, color: "#fff", align: "center" });
-    c.fillStyle = CONFIG.colors.brand; c.fillRect(M, top + 130, inner, 4);
-    write(t("challanTitle") + " — " + monthName(month), 0, inner, top + 165, 25, { bold: true, color: CONFIG.colors.brand, align: "center" });
-    const pair = (col, row, label, value) => {
-      const s = col * (inner / 2 + 10), y = top + 212 + row * 44;
-      write(label, s, 180, y, 18, { color: "#5d6b7e" });
-      write(value || "—", s + 185, inner / 2 - 195, y, 20, { bold: true });
-    };
-    pair(0, 0, t("challanNo"), ltr(e.no)); pair(1, 0, t("due_date"), day(dueDay(month)));
-    pair(0, 1, t("student"), e.s.name); pair(1, 1, t("father_name"), e.s.father_name);
-    pair(0, 2, t("class_id"), e.cls); pair(1, 2, t("student_no"), ltr(e.s.student_no));
+    return y + h;
+  };
 
-    let y = top + 350;
-    const line = (label, value, shade) => {
-      if (shade) { c.fillStyle = "#f5f7fa"; c.fillRect(M, y, inner, 46); }
-      write(label, 16, inner - 340, y + 23, 19);
-      write(value, inner - 300, 284, y + 23, 20, { bold: true, align: "end" });
-      y += 46; rule(y);
-    };
-    const shown = e.now.length > 3 ? [{ title: e.now.map(feeTitle).join("، "), sum: e.now.reduce((n, i) => n + balance(i), 0) }]
+  const column = (e, at, copy) => {
+    x0 = at;
+    if (logo) {
+      const lw = Math.min(140, 80 * logo.width / logo.height), lh = lw * logo.height / logo.width;
+      c.drawImage(logo, left(0, lw), 70 - lh / 2, lw, lh);
+    }
+    write(billName(), 160, inner - 160, 55, 33, { bold: true, color: CONFIG.colors.navy, align: "end" });
+    write(SCHOOL[lang].address, 160, inner - 160, 100, 15, { color: "#5d6b7e", align: "end" });
+    c.fillStyle = CONFIG.colors.navy; c.fillRect(left(0, inner), 128, inner, 50);
+    write(t("challanTitle") + " — " + monthName(month), 14, inner - 290, 153, 22, { bold: true, color: "#fff" });
+    write(t(copy), inner - 260, 246, 153, 20, { bold: true, color: CONFIG.colors.accent, align: "end" });
+
+    const label = { color: "#5d6b7e", size: 17 }, value = { bold: true };
+    let y = 196;
+    for (const [key, val] of [["challanNo", ltr(e.no)], ["student", e.s.name], ["father_name", e.s.father_name],
+      ["class_id", e.cls], ["student_no", ltr(e.s.student_no)], ["due_date", day(dueDay(month))]])
+      y = row(y, 46, [[t(key), 230, label], [val || "—", inner - 230, value]]);
+
+    y += 18;
+    const widths = [70, inner - 290, 220];
+    const line = (no, text, amount) => y = row(y, 50, [[no, widths[0], { align: "center" }], [text, widths[1]], [amount, widths[2], { bold: true, align: "end" }]]);
+    y = row(y, 46, [["#", widths[0], { bold: true, align: "center" }], [t("description"), widths[1], { bold: true }], [t("amount"), widths[2], { bold: true, align: "end" }]], "#eef1f5");
+    const shown = e.now.length > 3 ? [{ title: e.now.map(feeTitle).join(rtl ? "، " : ", "), sum: e.now.reduce((n, i) => n + balance(i), 0) }]
       : e.now.map(i => ({ title: feeTitle(i), sum: balance(i) }));
-    shown.forEach((r, i) => line(r.title + " — " + monthName(month), num(r.sum), i % 2 === 0));
+    shown.forEach((r, i) => line(String(i + 1), r.title + " — " + monthName(month), num(r.sum)));
     const months = [...new Set(e.old.map(i => i.month.slice(0, 7)))];
-    const range = !months.length ? "" : " (" + (months.length > 3 ? monthName(months[0]) + " – " + monthName(months[months.length - 1]) : months.map(monthName).join(rtl ? "، " : ", ")) + ")";
-    line(t("arrears") + range, num(e.arrears), shown.length % 2 === 0);
-    y += 10;
-    c.fillStyle = CONFIG.colors.navy; c.fillRect(M, y, inner, 58);
-    write(t("totalDue"), 20, 420, y + 29, 24, { color: CONFIG.colors.accent });
-    write(num(e.total), inner - 340, 320, y + 29, 28, { bold: true, color: "#fff", align: "end" });
+    const range = !months.length ? "" : " (" + (months.length > 2 ? monthName(months[0]) + " – " + monthName(months[months.length - 1]) : months.map(monthName).join(rtl ? "، " : ", ")) + ")";
+    line(String(shown.length + 1), t("arrears") + range, num(e.arrears));
+    y = row(y, 56, [[t("totalDue"), inner - 220, { bold: true, size: 23 }], [num(e.total), 220, { bold: true, size: 25, align: "end" }]], "#f7e9e9");
 
-    // Filled in by hand at the office; the blanks sit at a fixed height on every page.
-    const by = top + 700;
-    [["received", 0], ["paid_on", 1], ["balance", 2]].forEach(([key, i]) => {
-      const w = inner / 3 - 20, s = i * (inner / 3 + 10);
-      write(t(key) + ":", s, w, by, 18, { color: "#5d6b7e" });
-      c.fillStyle = "#2b2c2e"; c.fillRect(left(s, w), by + 34, w, 1);
+    // Filled in by hand at the office; these sit at a fixed height on every page.
+    y = 872;
+    for (const key of ["received", "paid_on", "balance"]) y = row(y, 52, [[t(key), 280, label], ["", inner - 280]]);
+    [["guardian", 0], ["officeSign", inner - 300]].forEach(([key, s]) => {
+      c.fillStyle = "#2b2c2e"; c.fillRect(left(s, 300), 1124, 300, 2);
+      write(t(key), s, 300, 1146, 17, { color: "#5d6b7e", align: "center" });
     });
-    [["guardian", 0], ["officeSign", inner - 340]].forEach(([key, s]) => {
-      c.fillStyle = "#2b2c2e"; c.fillRect(left(s, 340), top + 802, 340, 2);
-      write(t(key), s, 340, top + 825, 17, { color: "#5d6b7e", align: "center" });
-    });
-    write(t("payBy") + " " + day(dueDay(month)), 360, inner - 720, top + 825, 17, { bold: true, color: CONFIG.colors.brand, align: "center" });
+    write(t("payBy") + " " + day(dueDay(month)), 0, inner, 1196, 18, { bold: true, color: CONFIG.colors.brand, align: "center" });
   };
 
   for (let n = 0; n < list.length; n++) {
     c.fillStyle = "#fff"; c.fillRect(0, 0, W, H);
-    half(list[n], 0, "parentCopy");
-    half(list[n], HALF, "officeCopy");
+    column(list[n], rtl ? COL : 0, "parentCopy");
+    column(list[n], rtl ? 0 : COL, "officeCopy");
     // The cutting line.
     c.save(); c.strokeStyle = "#8a93a0"; c.lineWidth = 2; c.setLineDash([14, 10]);
-    c.beginPath(); c.moveTo(20, HALF); c.lineTo(W - 20, HALF); c.stroke(); c.restore();
-    c.font = "26px sans-serif"; c.fillStyle = "#8a93a0"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText("✂", 24, HALF);
+    c.beginPath(); c.moveTo(COL, 20); c.lineTo(COL, H - 20); c.stroke(); c.restore();
+    c.font = "26px sans-serif"; c.fillStyle = "#8a93a0"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("✂", COL, 18);
     if (guest || practiceDirty()) {
       c.save(); c.translate(W / 2, H / 2); c.rotate(-0.6);
       c.font = "700 150px " + family; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#b4423c2e";
@@ -105,7 +106,7 @@ async function drawChallans(list, month) {
     pages.push({ width: W, height: H, toDataURL: () => url });
     await new Promise(done => setTimeout(done));
   }
-  return { pages, landscape: false };
+  return { pages, landscape: true };
 }
 
 function challanButton(students, classes, month, cls) {
