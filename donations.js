@@ -54,7 +54,7 @@ async function drawReceipt(d) {
   if (logo) { const lw = Math.min(300, 150 * logo.width / logo.height); c.drawImage(logo, at(0, lw), 70, lw, lw * logo.height / logo.width); }
   const school = SCHOOL[lang], cx = at(320, inner - 320) + (inner - 320) / 2;
   write(CONFIG.receiptName || school.name, cx, ur ? 115 : 105, 68, { bold: true, align: "center", max: inner - 340 });
-  write(school.address, cx, ur ? 200 : 180, 26, { color: "#5d6b7e", align: "center", max: inner - 340 });
+  if (!CONFIG.receiptName) write(school.address, cx, ur ? 200 : 180, 26, { color: "#5d6b7e", align: "center", max: inner - 340 });
   c.fillStyle = CONFIG.colors.brand; c.fillRect(M, 235, inner, 4);
 
   // Without the verse (TQC) the lines spread out to fill the page.

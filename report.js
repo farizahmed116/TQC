@@ -11,7 +11,7 @@ function loadImage(src) {
 
 // blocks: {type:"pairs",title,items:[[label,value]]} | {type:"table",title,columns:[[label,width]],rows} |
 //         {type:"totals",items} | {type:"sign",labels}
-async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, org }) {
+async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, org, showAddress }) {
   const rtl = lang === "ur", family = PDF_FONTS[lang];
   await Promise.allSettled([document.fonts.load("24px " + family, rtl ? "ابجد" : "abc"), document.fonts.load("700 24px " + family, rtl ? "ابجد" : "abc")]);
   const logo = await loadImage("logo.png?v=2.4.0");
@@ -67,7 +67,8 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, or
     if (CONFIG.receiptName) {
       // Logo at the side, the institute's name on its own in the middle, the document title below.
       write(CONFIG.receiptName, 0, inner, 34, 36, { bold: true, color: CONFIG.colors.navy, align: "center" });
-      write(SCHOOL[lang].address, 0, inner, 108, 15, { color: "#5d6b7e", align: "center" });
+      // TQC prints its address on the admission form only.
+      if (showAddress) write(SCHOOL[lang].address, 0, inner, 108, 15, { color: "#5d6b7e", align: "center" });
       y = 170;
       write(title, 0, inner, y, 28, { bold: true, color: CONFIG.colors.brand, align: "center" });
       y += lineH(28) + 4;

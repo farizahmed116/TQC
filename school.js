@@ -271,7 +271,7 @@ async function studentExtras(box, r, x, toolbar) {
   if (canEdit() && !failed && ["left","expelled","transferred","graduated"].includes(stateOf(r)))
     toolbar.append(pdfButton("certificate", "leaving " + r.student_no, () => certificateDoc(r, x, invoices), "primary"));
   toolbar.append(pdfButton("studentForm", "student " + r.student_no, () => ({
-    title: t("studentForm"), subtitle: ltr(r.student_no) + "  •  " + r.name,
+    showAddress: true, title: t("studentForm"), subtitle: ltr(r.student_no) + "  •  " + r.name,
     blocks: [
       { type: "pairs", title: t("personal"), items: [[t("name"), r.name], [t("father_name"), r.father_name], [t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""]] },
       { type: "pairs", title: t("enrolment"), items: [[t("student_no"), ltr(r.student_no)], [t("class_id"), x.classes[r.class_id]], [t("admission_date"), r.admission_date ? day(r.admission_date) : ""], [t("status"), t(stateOf(r))]] },
