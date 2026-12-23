@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.6.0";
+const APP_VERSION = "2.7.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -44,8 +44,8 @@ applyLayout();
 
 // What each role can open. The database enforces the same rules.
 const PAGES = {
-  head: ["students","attendance","marks","comments","fees","donations","teachers","classes","subjects","users","log","settings"],
-  accountant: ["students","fees","donations","settings"],
+  head: ["students","attendance","marks","comments","reports","fees","donations","expenses","teachers","classes","subjects","users","log","settings"],
+  accountant: ["students","fees","donations","expenses","settings"],
   teacher: ["students","attendance","marks","comments","classes","subjects","settings"]
 };
 const PER_PAGE = 25;
@@ -65,6 +65,7 @@ const ICONS = {
   attendance:"M5 4h14v17H5zM9 2v4M15 2v4M8 14l3 3 5-6", fees:"M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01",
   donations:"M12 21s-8-5-8-11a4.500 4.500 0 0 1 8-3 4.500 4.500 0 0 1 8 3c0 6-8 11-8 11z",
   comments:"M4 4h16v12H9l-5 4z",
+  reports:"M4 4h16v16H4zM8 16v-4M12 16V8M16 16v-6", expenses:"M3 7h18v13H3zM3 7l12-4v4M16 13h2",
   download:"M12 3v12M7 11l5 5 5-5M4 21h16", plus:"M12 5v14M5 12h14", check:"M4 12l5 5L20 6", refresh:"M20 11a8 8 0 0 0-14-5l-2 2M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4"
 };
 
@@ -253,6 +254,8 @@ const VIEWS = {
   marks: box => marksView(box),
   fees: box => feesView(box),
   donations: box => donationsView(box),
+  reports: box => reportsView(box),
+  expenses: box => expensesView(box),
   comments: box => commentsView(box),
 
   async home(box) {

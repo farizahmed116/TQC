@@ -117,7 +117,7 @@ function xlsx(sheets, rtl) {
 }
 
 const BACKUP_TABLES = [["allowed_users","email"],["classes","id"],["subjects","id"],["students","id"],["student_contacts","student_id"],["assignments","id"],["attendance","id"],["test_marks","id"],
-  ["class_fees","class_id"],["student_fees","student_id"],["fee_invoices","id"],["fee_payments","id"],["donations","id"],["student_comments","id"],["activity_log","id"]];
+  ["class_fees","class_id"],["student_fees","student_id"],["fee_invoices","id"],["fee_payments","id"],["donations","id"],["expenses","id"],["student_comments","id"],["activity_log","id"]];
 const backupKey = "tqcBackup";
 function lastBackup() { try { return Number(localStorage.getItem(backupKey)) || 0; } catch (e) { return 0; } }
 
@@ -153,6 +153,8 @@ function backupSheets(d) {
       d.fee_payments.map(p => [p.receipt_no, (invoices[p.invoice_id] || {}).invoice_no, st((invoices[p.invoice_id] || {}).student_id).name, p.paid_on, num(p.amount), t(p.method)])),
     sheet("donations", ["receiptNo","date","donor_name","donor_phone","fund","method","ref_no","amount","status"],
       d.donations.map(r => [num(r.receipt_no), r.received_on, r.donor_name, r.donor_phone, fundName(r), t(r.method), r.ref_no, num(r.amount), r.cancelled ? t("stampCancelled") : ""])),
+    sheet("expenses", ["date","category","paid_to","note","fund","method","amount","status"],
+      d.expenses.map(e => [e.spent_on, t("cat_" + e.category), e.paid_to, e.note, fundLabel(e.fund), t(e.method), num(e.amount), e.cancelled ? t("stampCancelled") : ""])),
     sheet("comments", ["date","student_no","name","comment","outcome"], d.student_comments.map(c => [String(c.created_at).slice(0, 10), ...who(c.student_id), c.note, c.resolve_note])),
     sheet("users", ["full_name","email","role_field","active"], d.allowed_users.map(u => [u.full_name, u.email, t(u.role), u.active ? t("active") : t("inactive")]))
   ];
