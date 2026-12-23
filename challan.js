@@ -94,18 +94,19 @@ async function drawChallans(list, month) {
     // Filled in by hand at the office; these sit at a fixed height on every page.
     band(756, 36, "#e7eaef");
     write(t("officeUse"), 14, inner - 28, 774, 18, { bold: true, color: navy });
-    y = row(792, 46, [[t("method"), 170, label], ["", inner - 170]]);
+    y = row(792, 40, [[t("method"), 170, label], ["", inner - 170]]);
     ["cash", "bank", "online"].forEach((key, i) => {
       const s = 190 + i * 200;
-      c.strokeStyle = navy; c.lineWidth = 2; c.strokeRect(left(s, 20), 805, 20, 20);
-      write(t(key), s + 32, 150, 815, 18);
+      c.strokeStyle = navy; c.lineWidth = 2; c.strokeRect(left(s, 20), 802, 20, 20);
+      write(t(key), s + 32, 150, 812, 18);
     });
-    y = row(y, 46, [[t("received"), 170, label], ["", half_ - 170], [t("paid_on"), 150, label], ["", half_ - 150]]);
-    row(y, 46, [[t("balance"), 170, label], ["", half_ - 170], [t("receipt_no"), 150, label], ["", half_ - 150]]);
+    y = row(y, 40, [[t("received"), 170, label], ["", half_ - 170], [t("paid_on"), 150, label], ["", half_ - 150]]);
+    y = row(y, 40, [[t("balance"), 170, label], ["", half_ - 170], [t("receipt_no"), 150, label], ["", half_ - 150]]);
+    row(y, 40, [[t("receiverName"), 260, label], ["", inner - 260]]);
 
-    c.strokeStyle = "#b9c0ca"; c.lineWidth = 1.2; c.strokeRect(left(0, inner), 946, inner, 138);
-    write(t("instructions"), 14, inner - 28, 966, 18, { bold: true, color: brand });
-    [t("note1") + " " + day(dueDay(month)), t("note2"), t("note3")].forEach((text, i) => write("•  " + text, 14, inner - 28, 1000 + i * 31, 16));
+    c.strokeStyle = "#b9c0ca"; c.lineWidth = 1.2; c.strokeRect(left(0, inner), 962, inner, 124);
+    write(t("instructions"), 14, inner - 28, 982, 18, { bold: true, color: brand });
+    [t("note1") + " " + day(dueDay(month)), t("note2"), t("note3")].forEach((text, i) => write("•  " + text, 14, inner - 28, 1013 + i * 28, 16));
 
     // Only the office stamp goes here; nobody signs.
     c.save(); c.strokeStyle = "#8a93a0"; c.lineWidth = 2; c.setLineDash([9, 7]);
@@ -164,7 +165,7 @@ function paidMessage(s, p) {
     line("student", s.name), line("father_name", s.father_name), line("student_no", ltr(s.student_no)), line("class_id", p.cls),
     ...p.lines.flatMap(l => ["", line("challanNo", ltr(l.invoice.invoice_no)), line("receipt_no", ltr(l.receipt)),
       feeTitle(l.invoice) + " — " + monthName(l.invoice.month) + ": " + sum(l.invoice.amount), line("received", sum(l.now))]),
-    "", line("paid_on", day(p.date)), line("method", t(p.method)),
+    "", line("paid_on", day(p.date)), line("method", t(p.method)), line("receivedBy", $("who").textContent),
     "*" + t("totalReceived") + ": " + sum(p.amount) + "*", "*" + t("balance") + ": " + sum(p.due) + "*", "",
     p.due > 0 ? t("waPartPaid") : "✅ " + t("waAllPaid"), t("waThanks")
   ].filter((v, i, all) => v || all[i - 1]).join("\n");

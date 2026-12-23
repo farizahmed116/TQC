@@ -161,8 +161,8 @@ async function donationsView(box) {
   const report = () => ({
     title: t("donationReport"), subtitle: period + (fund ? " — " + t("fund_" + fund) : ""), landscape: true,
     blocks: [
-      { type: "table", columns: [[t("receiptNo"), .8], [t("date"), 1.3], [t("donor_name"), 2.4], [t("fund"), 1.6], [t("method"), 1.1], [t("amount"), 1.5]],
-        rows: [...shown].reverse().map(d => [ltr(String(d.receipt_no)), day(d.received_on), d.donor_name, fundName(d) + (d.cancelled ? " (" + t("stampCancelled") + ")" : ""), t(d.method), money(d.amount)]) },
+      { type: "table", columns: [[t("receiptNo"), .8], [t("date"), 1.3], [t("donor_name"), 2.4], [t("fund"), 1.6], [t("method"), 1.1], ...(CONFIG.challan ? [[t("receivedBy"), 1.8]] : []), [t("amount"), 1.5]],
+        rows: [...shown].reverse().map(d => [ltr(String(d.receipt_no)), day(d.received_on), d.donor_name, fundName(d) + (d.cancelled ? " (" + t("stampCancelled") + ")" : ""), t(d.method), ...(CONFIG.challan ? [nameOf(d.received_by)] : []), money(d.amount)]) },
       { type: "totals", items: [...FUNDS.filter(f => valid.some(d => d.fund === f)).map(f => [t("fund_" + f), money(sum(valid.filter(d => d.fund === f)))]), [t("total_sum"), money(sum(valid))]] }
     ]
   });

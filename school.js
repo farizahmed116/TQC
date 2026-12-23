@@ -125,8 +125,8 @@ function invoiceDoc(i, s, x, payments) {
       { type: "pairs", items: [[t("student"), s.name], [t("student_no"), ltr(s.student_no)], [t("father_name"), s.father_name], [t("class_id"), x.classes[s.class_id]],
         [t("issued"), day(i.created_at)], [t("due_date"), i.due_date ? day(i.due_date) : ""], [t("status"), t(feeState(i))]] },
       { type: "table", columns: [[t("description"), 3], [t("amount"), 1]], rows: [[feeTitle(i) + " — " + monthName(i.month), money(i.amount)]] },
-      ...(payments.length ? [{ type: "table", title: t("payments"), columns: [[t("receipt_no"), 2], [t("paid_on"), 2], [t("method"), 2], [t("amount"), 2]],
-        rows: payments.map(p => [ltr(p.receipt_no), day(p.paid_on), t(p.method), money(p.amount)]) }] : []),
+      ...(payments.length ? [{ type: "table", title: t("payments"), columns: [[t("receipt_no"), 2], [t("paid_on"), 2], [t("method"), 2], ...(CONFIG.challan ? [[t("receivedBy"), 2.4]] : []), [t("amount"), 2]],
+        rows: payments.map(p => [ltr(p.receipt_no), day(p.paid_on), t(p.method), ...(CONFIG.challan ? [nameOf(p.received_by)] : []), money(p.amount)]) }] : []),
       { type: "totals", items: [[t("amount"), money(i.amount)], [t("paid"), money(i.paid)], [t("balance"), money(balance(i))]] },
       { type: "sign", labels: [t("receivedBy"), t("head")] }
     ]
