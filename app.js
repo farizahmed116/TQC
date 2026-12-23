@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.5.0";
+const APP_VERSION = "2.5.1";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -165,24 +165,16 @@ async function rows(name, order, ascending = true, where = {}, limit = 0) {
   }
 }
 
-// Number of active records, counted by the database so large lists stay cheap.
-async function countOf(name, teachersOnly) {
-  if (guest) return DEMO[name].filter(r => r.active !== false && (!teachersOnly || r.role === "teacher")).length;
-  let q = client.from(name).select("*", { count: "exact", head: true }).eq("active", true);
-  if (teachersOnly) q = q.eq("role", "teacher");
-  const { count, error } = await q;
-  if (error) throw error;
-  return count;
-}
-
 // Names used to label ids. The database only returns what this role may read.
+// Everything is requested together: one after another, each request adds its own wait on a slow connection.
 async function lookups() {
-  const x = {};
-  await loadStaff();
-  x.classRows = await rows("classes", "name"); x.classes = byId(x.classRows);
-  x.subjectRows = role === "accountant" ? [] : await rows("subjects", "name"); x.subjects = byId(x.subjectRows);
-  x.links = role === "accountant" ? [] : await rows("assignments", "id");
-  x.users = role === "head" ? await rows("allowed_users", "email") : [];
+  const x = {}, none = Promise.resolve([]);
+  const [, classes, subjects, links, users] = await Promise.all([loadStaff(), rows("classes", "name"),
+    role === "accountant" ? none : rows("subjects", "name"), role === "accountant" ? none : rows("assignments", "id"),
+    role === "head" ? rows("allowed_users", "email") : none]);
+  x.classRows = classes; x.classes = byId(classes);
+  x.subjectRows = subjects; x.subjects = byId(subjects);
+  x.links = links; x.users = users;
   return x;
 }
 
@@ -262,14 +254,19 @@ const VIEWS = {
   donations: box => donationsView(box),
 
   async home(box) {
-    const x = await lookups(), students = await rows("students", "name");
+    // The accountant and head also need this month's fees; the head needs the latest activity.
+    const later = p => p.then(v => ({ v }), e => ({ e }));
+    const activity = role === "head" ? later(rows("activity_log", "id", false, {}, 5)) : null;
+    const bills = role !== "teacher" ? later(rows("fee_invoices", "id", true, { eq: { month: thisMonth() + "-01" } })) : null;
+    const [x, students] = await Promise.all([lookups(), rows("students", "name")]);
+    const active = list => list.filter(r => r.active !== false).length;
     box.append(h("div", { className: "banner" }, h("h2", { textContent: t("salam") + (lang === "ur" ? "، " : ", ") + $("who").textContent }),
       h("p", { textContent: t(role) + "  •  " + new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) })));
     if (role === "teacher") {
       const mine = x.links.filter(a => guest ? true : a.teacher_email === user.email.toLowerCase());
       box.append(await statCards([
         ["classes", t("assignedClasses"), x.classRows.filter(c => c.active).length],
-        ["students", t("totalStudents"), await countOf("students")],
+        ["students", t("totalStudents"), active(students)],
         ["subjects", t("assignedSubjects"), new Set(mine.map(a => a.subject_id).filter(Boolean)).size]]));
       const lines = x.classRows.filter(c => c.active).map(c => h("div", { className: "line" }, h("b", { textContent: c.name }),
         h("span", {}, x.subjectRows.filter(s => s.class_id === c.id && s.active).map(s => badge(s.name, "gold")))));
@@ -277,23 +274,27 @@ const VIEWS = {
       box.append(card(t("classesSubjects"), lines.length ? lines : emptyState("classes", t("empty"))));
       return;
     }
-    const cards = [["students", t("totalStudents"), await countOf("students")]];
-    if (role === "head") cards.push(["teachers", t("totalTeachers"), await countOf("allowed_users", true)]);
-    cards.push(["classes", t("totalClasses"), await countOf("classes")]);
-    if (role === "head") cards.push(["subjects", t("totalSubjects"), await countOf("subjects")], ["users", t("totalUsers"), await countOf("allowed_users")]);
+    const cards = [["students", t("totalStudents"), active(students)]];
+    if (role === "head") cards.push(["teachers", t("totalTeachers"), active(x.users.filter(u => u.role === "teacher"))]);
+    cards.push(["classes", t("totalClasses"), active(x.classRows)]);
+    if (role === "head") cards.push(["subjects", t("totalSubjects"), active(x.subjectRows)], ["users", t("totalUsers"), active(x.users)]);
     const stats = await statCards(cards);
     // The accountant has no classes screen.
     if (role === "accountant") stats.querySelector(".classes").onclick = () => go("students");
     box.append(stats);
     const panels = h("div", { className: "panels" }, classChart(x, students));
     if (role === "head") {
-      const recent = (await rows("activity_log", "id", false, {}, 5)).slice(0, 5);
+      const got = await activity;
+      if (got.e) throw got.e;
+      const recent = got.v.slice(0, 5);
       panels.append(card(t("recent"), recent.length ? recent.map(logRow) : emptyState("log", t("empty"))));
     }
     box.append(panels);
     if (role !== "teacher") {
       try {
-        const month = thisMonth(), list = await rows("fee_invoices", "id", true, { eq: { month: month + "-01" } });
+        const month = thisMonth(), got = await bills;
+        if (got.e) throw got.e;
+        const list = got.v;
         const sum = f => money(list.reduce((total, i) => total + Number(f(i)), 0));
         const line = (label, value) => h("div", { className: "line" }, h("span", { textContent: label }), h("b", { textContent: value }));
         box.append(card(t("fees") + " — " + monthName(month), line(t("billed"), sum(i => i.amount)), line(t("collected"), sum(i => i.paid)), line(t("balance"), sum(balance)),
@@ -308,7 +309,7 @@ const VIEWS = {
     if (view.edit) return studentForm(box);
     if (view.standing != null) return standingForm(box);
     if (view.id != null) return studentProfile(box);
-    const x = await lookups(), data = await rows("students", "name");
+    const [x, data] = await Promise.all([lookups(), rows("students", "name")]);
     const add = () => go("students", { edit: {} });
     view.query = view.query || ""; view.cls = view.cls || ""; view.status = view.status || ""; view.sort = view.sort || "name"; view.n = view.n || 1;
     const list = h("div");
@@ -378,7 +379,7 @@ const VIEWS = {
   async classes(box) {
     if (view.promote) return promoteView(box);
     if (view.edit) return classForm(box);
-    const x = await lookups(), students = await rows("students", "name");
+    const [x, students] = await Promise.all([lookups(), rows("students", "name")]);
     if (canEdit()) box.append(h("div", { className: "toolbar" },
       btn(t("promote"), "outline", () => go("classes", { promote: true })), btn(t("addSubject"), "outline", () => go("subjects", { edit: {} }), "plus"), btn(t("addClass"), "primary", () => go("classes", { edit: {} }), "plus")));
     const teacherOf = c => x.links.filter(a => a.class_id === c.id).map(a => x.users.find(u => u.email === a.teacher_email)).filter(Boolean).map(userName);
@@ -482,7 +483,7 @@ function subjectTable(x) {
 }
 
 async function studentProfile(box) {
-  const x = await lookups(), r = (await rows("students", "name")).find(s => s.id === view.id);
+  const [x, list] = await Promise.all([lookups(), rows("students", "name")]), r = list.find(s => s.id === view.id);
   if (!r) return go("students");
   const line = (label, value) => h("div", { className: "line" }, h("span", { textContent: label }), h("b", { textContent: value || "—", dir: "auto" }));
   const toolbar = h("div", { className: "toolbar" }, btn(t("back"), "outline", () => go("students")),
@@ -743,11 +744,12 @@ function listen() {
 
 async function start() {
   show("status");
+  const library = client ? null : loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2").then(() => true, () => false);
   if (!await isCurrent()) return;
   if (!CONFIG.url || !CONFIG.key) { toLogin("notSet"); $("loginBtn").disabled = true; return; }
   try {
     if (!client) {
-      await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+      if (!await library) throw new Error("library");
       client = supabase.createClient(CONFIG.url, CONFIG.key);
     }
     const { data: { session }, error: sessionError } = await client.auth.getSession();

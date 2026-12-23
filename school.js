@@ -205,7 +205,7 @@ async function issueFees(box, x, students) {
 
 async function feesView(box) {
   view.month = view.month || thisMonth(); view.cls = view.cls || ""; view.status = view.status || "";
-  const x = await lookups(), students = await rows("students", "name");
+  const [x, students] = await Promise.all([lookups(), rows("students", "name")]);
   if (view.issue) return issueFees(box, x, students);
   if (view.collect) return collectView(box, x, students);
   if (view.id != null) return invoiceView(box, x, students);
@@ -546,7 +546,7 @@ async function resultsView(box) {
 async function feeSetup() {
   if (role !== "head" && role !== "accountant") return null;
   try {
-    const classes = await rows("class_fees", "class_id"), students = await rows("student_fees", "student_id");
+    const [classes, students] = await Promise.all([rows("class_fees", "class_id"), rows("student_fees", "student_id")]);
     return { classes: Object.fromEntries(classes.map(r => [r.class_id, r])), students: Object.fromEntries(students.map(r => [r.student_id, r])) };
   } catch (e) { return null; }
 }
