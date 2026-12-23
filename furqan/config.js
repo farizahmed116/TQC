@@ -6,6 +6,6 @@ const CONFIG = {
     en: { name: "Madrasa Darul Furqan", address: "Abadi Khaliqabad, Jassoke Sheller, Hujra Shah Muqeem, Tehsil Depalpur, District Okara." },
     ur: { name: "مدرسہ دارالفرقان", address: "آبادی خالق آباد، جسوکے شیلر، حجرہ شاہ مقیم، تحصیل دیپالپور، ضلع اوکاڑہ" }
   },
-  url: "",
-  key: ""
+  url: "https://frgwjtpiqoqrpglmdukk.supabase.co",
+  key: "sb_publishable_QVYspGZ7M_uBcDsR1_FilQ_G6Ut0bDI"
 };

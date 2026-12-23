@@ -27,7 +27,7 @@
 
 ## Schools
 - TQC: the repository root; Supabase project mneswbtwbeksvvelasfv.
-- Madrasa Darul Furqan: folder `furqan/` (own `config.js`, logo, icons, manifest); its own Supabase project, first set up with `furqan/setup.sql`; student numbers start DF-.
+- Madrasa Darul Furqan: folder `furqan/` (own `config.js`, logo, icons, manifest); its own Supabase project frgwjtpiqoqrpglmdukk, first set up with `furqan/setup.sql`; student numbers start DF-.
 - Code is shared. After changing `index.html` or `version.json` run `python3 tools/schools.py`. Every new `update_X.Y.sql` must be run in **each** school's database.
 - Android: one project with two flavors (`tqc`, `furqan`); one workflow run releases TQC.apk and DarulFurqan.apk.
 
