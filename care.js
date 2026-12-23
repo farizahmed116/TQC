@@ -22,7 +22,7 @@ function waNumber(phone) {
 function waButton(s, message) {
   if (role !== "head" || guest || !waNumber(s.guardian_phone)) return null;
   return h("a", { className: "wa", target: "_blank", rel: "noopener", textContent: t("whatsapp"),
-    href: "https://wa.me/" + waNumber(s.guardian_phone) + "?text=" + encodeURIComponent(message) });
+    href: "https://wa.me/" + waNumber(s.guardian_phone) + "?text=" + encodeURIComponent((practiceDirty() ? t("practiceTag") + "\n" : "") + message) });
 }
 const waMessage = (s, note) => [t("waHello"), t("waAbout") + " " + s.name + ":", note || "", SCHOOL[lang].name].filter(Boolean).join("\n");
 
@@ -131,6 +131,7 @@ function saveFile(blob, name) {
 
 // Every table, read in full. If any one fails, nothing is saved: half a backup is worse than none.
 async function readAll() {
+  if (practiceDirty()) clearPractice();  // a backup holds only what is really saved
   const lists = await Promise.all(BACKUP_TABLES.map(([name, key]) => rows(name, key)));
   return Object.fromEntries(BACKUP_TABLES.map(([name], i) => [name, lists[i]]));
 }

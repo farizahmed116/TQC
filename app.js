@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.7.0";
+const APP_VERSION = "2.8.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -145,6 +145,7 @@ function ask(title, message, okLabel) {
   });
 }
 function toast(message) {
+  if (practiceDirty() && message === t("saved") && !["users","teachers"].includes(view.page)) message = t("practiceSaved");
   document.querySelectorAll(".toast").forEach(x => x.remove());
   const el = h("div", { className: "toast", role: "status" }, icon("check"), h("span", { textContent: message }));
   document.body.append(el);
@@ -720,6 +721,7 @@ function setLang(next, save = true) {
   lang = next;
   try { localStorage.setItem("lang", lang); } catch (e) {}
   render();
+  paintPractice();
   if (save && client && user) client.auth.updateUser({ data: { lang } }).catch(() => {});
 }
 
@@ -752,6 +754,7 @@ function toLogin(key = "") {
   user = null; role = null; guest = false; msgKey = key; fullName = ""; view = { page: "home" };
   if (channel) { client.removeChannel(channel); channel = null; }
   $("view").replaceChildren();
+  showPractice(false);
   render(); show("login");
 }
 
@@ -772,7 +775,7 @@ async function start() {
   try {
     if (!client) {
       if (!await library) throw new Error("library");
-      client = supabase.createClient(CONFIG.url, CONFIG.key);
+      client = practiceClient(supabase.createClient(CONFIG.url, CONFIG.key));
     }
     const { data: { session }, error: sessionError } = await client.auth.getSession();
     // A saved sign-in that could not be renewed for lack of a connection is still signed in.
@@ -787,6 +790,7 @@ async function start() {
       return;
     }
     user = session.user; role = data.role; fullName = data.full_name || ""; msgKey = ""; authError = "";
+    showPractice(!!data.owner);
     const saved = user.user_metadata && user.user_metadata.lang;
     if (saved === "ur" || saved === "en") setLang(saved, false); else setLang(lang);
     if (await isCurrent()) { show("app"); listen(); go("home"); }

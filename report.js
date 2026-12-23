@@ -156,11 +156,11 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp }) 
     write(t("printedOn") + " " + day(new Date()), 0, 500, H - 62, 16, { color: "#5d6b7e" });
     write(ltr((i + 1) + " / " + pages.length), inner - 200, 200, H - 62, 16, { color: "#5d6b7e", align: "end" });
     // Sample data must never pass for a real record.
-    if (sample) {
+    if (sample || practiceDirty()) {
       c.save();
       c.translate(W / 2, H / 2); c.rotate(-0.6);
       c.font = "700 150px " + family; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#b4423c2e";
-      c.fillText("نمونہ SAMPLE", 0, 0);
+      c.fillText(sample ? "نمونہ SAMPLE" : t("practiceTag"), 0, 0);
       c.restore();
     }
   });
