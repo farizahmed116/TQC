@@ -4,28 +4,28 @@
   "start_url": "./",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#142b45",
+  "theme_color": "#333436",
   "icons": [
     {
-      "src": "icon-192.png",
+      "src": "icon-192.png?v=2.4.0",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "icon-512.png?v=2.4.0",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "maskable-192.png",
+      "src": "maskable-192.png?v=2.4.0",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "maskable-512.png",
+      "src": "maskable-512.png?v=2.4.0",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
