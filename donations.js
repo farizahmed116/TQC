@@ -112,6 +112,23 @@ const receiptButton = (d, label = "receiptPdf", kind = "outline") => btn(t(label
   try { await downloadReceipt(d); } finally { b.disabled = false; }
 }, "download");
 
+// The receipt as a WhatsApp message to the donor's own number, in both schools.
+function donorButton(d) {
+  if (!canMoney() || d.cancelled || !waNumber(d.donor_phone)) return null;
+  const line = (label, value) => value ? label + ": " + value : null;
+  const message = [
+    practiceDirty() ? t("practiceTag") : null,
+    "*" + (CONFIG.receiptName || SCHOOL[lang].name) + " — " + t("donationSlip") + "*", t("waHello"), "",
+    line(t("receiptNo"), ltr(String(d.receipt_no))), line(t("date"), day(d.received_on)), line(t("donor_name"), d.donor_name),
+    "*" + t("received") + ": PKR " + Number(d.amount).toLocaleString("en-US", { maximumFractionDigits: 2 }) + "*",
+    line(t("sumOf"), amountWords(d.amount, lang === "ur")), line(t("fund"), fundName(d)), line(t("purpose"), d.fund === "other" ? "" : d.purpose),
+    line(t("payBy"), [t(d.method), d.account, d.ref_no && ltr(d.ref_no)].filter(Boolean).join(" — ")),
+    line(t("receivedBy"), nameOf(d.received_by)), "", t("waDonationThanks")
+  ].filter(v => v !== null).join("\n");
+  return h("a", { className: "wa", target: "_blank", rel: "noopener", textContent: t("sendDonor"),
+    href: "https://wa.me/" + waNumber(d.donor_phone) + "?text=" + encodeURIComponent(message) });
+}
+
 async function donationsView(box) {
   const all = await rows("donations", "receipt_no", false);
   const back = () => go("donations", { month: view.month });
@@ -154,7 +171,9 @@ async function donationsView(box) {
   box.append(h("div", { className: "toolbar" },
     canMoney() ? btn(t("receiveDonation"), "primary", () => go("donations", { add: true, edit: true }), "plus") : null,
     shown.length ? pdfButton("downloadPdf", "donations " + (month || "all"), report) : null));
-  if (saved) box.append(card(t("receiptReady") + " " + ltr(String(saved.receipt_no)), receiptButton(saved, "receiptPdf", "primary")));
+  if (saved) box.append(card(t("receiptReady") + " " + ltr(String(saved.receipt_no)),
+    waNumber(saved.donor_phone) ? null : h("p", { textContent: t("noDonorNumber") }),
+    h("div", { className: "toolbar" }, donorButton(saved), receiptButton(saved, "receiptPdf", "primary"))));
   box.append(h("div", { className: "filters" },
     chooser(month, t("month"), [["", t("allTime")], ...months.map(m => [m, monthName(m)])], v => { view.month = v; draw(); }),
     chooser(fund, t("fund"), [["", t("allFunds")], ...FUNDS.map(f => [f, t("fund_" + f)])], v => { view.fund = v; draw(); })));
@@ -164,6 +183,6 @@ async function donationsView(box) {
     h("div", { className: "line" }, h("b", { textContent: d.donor_name, dir: "auto" }), h("b", { textContent: money(d.amount) })),
     h("small", { textContent: [t("receiptNo") + " " + d.receipt_no, day(d.received_on), fundName(d), nameOf(d.received_by)].join(" · ") }),
     d.cancelled ? h("p", { className: "error", textContent: t("stampCancelled") + ": " + d.cancel_reason }) : null,
-    h("div", { className: "toolbar" }, receiptButton(d), role === "head" && !guest && !d.cancelled ? btn(t("cancelReceipt"), "danger", () => go("donations", { cancel: d.id, month, edit: true })) : null)))
+    h("div", { className: "toolbar" }, donorButton(d), receiptButton(d), role === "head" && !guest && !d.cancelled ? btn(t("cancelReceipt"), "danger", () => go("donations", { cancel: d.id, month, edit: true })) : null)))
     : emptyState("fees", t("empty"))));
 }
