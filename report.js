@@ -64,10 +64,19 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, or
       const lw = Math.min(250, 130 * logo.width / logo.height), lh = lw * logo.height / logo.width;
       c.drawImage(logo, left(0, lw), (150 - lh) / 2, lw, lh);
     }
-    write(title, inner - 640, 640, 40, 32, { bold: true, color: CONFIG.colors.navy, align: "end" });
-    write(org || SCHOOL[lang].name, inner - 640, 640, 84, 20, { bold: true, color: CONFIG.colors.brand, align: "end" });
-    wrap(SCHOOL[lang].address, 640, 15).slice(0, 2).forEach((line, i) => write(line, inner - 640, 640, 112 + i * (rtl ? 26 : 20), 15, { color: "#5d6b7e", align: "end" }));
-    y = 185;
+    if (CONFIG.receiptName) {
+      // Logo at the side, the institute's name on its own in the middle, the document title below.
+      write(CONFIG.receiptName, 0, inner, 34, 36, { bold: true, color: CONFIG.colors.navy, align: "center" });
+      write(SCHOOL[lang].address, 0, inner, 108, 15, { color: "#5d6b7e", align: "center" });
+      y = 170;
+      write(title, 0, inner, y, 28, { bold: true, color: CONFIG.colors.brand, align: "center" });
+      y += lineH(28) + 4;
+    } else {
+      write(title, inner - 640, 640, 40, 32, { bold: true, color: CONFIG.colors.navy, align: "end" });
+      write(org || SCHOOL[lang].name, inner - 640, 640, 84, 20, { bold: true, color: CONFIG.colors.brand, align: "end" });
+      wrap(SCHOOL[lang].address, 640, 15).slice(0, 2).forEach((line, i) => write(line, inner - 640, 640, 112 + i * (rtl ? 26 : 20), 15, { color: "#5d6b7e", align: "end" }));
+      y = 185;
+    }
     if (subtitle) { write(subtitle, 0, inner, y, 21, { color: "#5d6b7e" }); y += lineH(21) + 12; }
   };
   const room = h => { if (y + h > H - 100) { newPage(); return true; } return false; };

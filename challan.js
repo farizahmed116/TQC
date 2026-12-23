@@ -107,10 +107,10 @@ async function drawChallans(list, month) {
     write(t("instructions"), 14, inner - 28, 966, 18, { bold: true, color: brand });
     [t("note1") + " " + day(dueDay(month)), t("note2"), t("note3")].forEach((text, i) => write("•  " + text, 14, inner - 28, 1000 + i * 31, 16));
 
-    [["guardian", 10], ["officeSign", inner - 290]].forEach(([key, s]) => {
-      c.fillStyle = "#2b2c2e"; c.fillRect(left(s, 280), 1152, 280, 2);
-      write(t(key), s, 280, 1176, 17, { color: "#5d6b7e", align: "center" });
-    });
+    // Only the office stamp goes here; nobody signs.
+    c.save(); c.strokeStyle = "#8a93a0"; c.lineWidth = 2; c.setLineDash([9, 7]);
+    c.strokeRect(left((inner - 320) / 2, 320), 1096, 320, 108); c.restore();
+    write(t("stampHere"), (inner - 320) / 2, 320, 1150, 22, { color: "#8a93a0", align: "center" });
   };
 
   const issued = today();

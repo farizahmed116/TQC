@@ -53,7 +53,7 @@ async function drawReceipt(d) {
   c.strokeStyle = CONFIG.colors.brand; c.lineWidth = 6; c.strokeRect(30, 30, W - 60, H - 60);
   if (logo) { const lw = Math.min(300, 150 * logo.width / logo.height); c.drawImage(logo, at(0, lw), 70, lw, lw * logo.height / logo.width); }
   const school = SCHOOL[lang], cx = at(320, inner - 320) + (inner - 320) / 2;
-  write(school.name, cx, ur ? 115 : 105, 68, { bold: true, align: "center", max: inner - 340 });
+  write(CONFIG.receiptName || school.name, cx, ur ? 115 : 105, 68, { bold: true, align: "center", max: inner - 340 });
   write(school.address, cx, ur ? 200 : 180, 26, { color: "#5d6b7e", align: "center", max: inner - 340 });
   c.fillStyle = CONFIG.colors.brand; c.fillRect(M, 235, inner, 4);
 
