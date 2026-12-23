@@ -37,62 +37,88 @@ async function drawChallans(list, month) {
     c.fillText(str, align === "center" ? x + w / 2 : (align === "start") === !rtl ? x : x + w, mid, w);
   };
   // One row of a ruled table: cells are [text, width, options].
-  const row = (y, h, cells, fill) => {
+  const row = (y, h, cells) => {
     let s = 0;
     for (const [text, w, o = {}] of cells) {
       const x = left(s, w);
-      if (fill) { c.fillStyle = fill; c.fillRect(x, y, w, h); }
-      c.strokeStyle = "#8a93a0"; c.lineWidth = 1.5; c.strokeRect(x, y, w, h);
-      write(text, s + 12, w - 24, y + h / 2, o.size || 19, o);
+      if (o.fill) { c.fillStyle = o.fill; c.fillRect(x, y, w, h); }
+      c.strokeStyle = "#b9c0ca"; c.lineWidth = 1.2; c.strokeRect(x, y, w, h);
+      if (text) write(text, s + 12, w - 24, y + h / 2, o.size || 18, o);
       s += w;
     }
     return y + h;
   };
+  const band = (y, h, fill, s = 0, w = inner) => { c.fillStyle = fill; c.fillRect(left(s, w), y, w, h); };
 
-  const column = (e, at, copy) => {
+  const column = (e, at, copy, issued) => {
     x0 = at;
+    const { navy, brand, accent } = CONFIG.colors;
+    // A double frame around each copy.
+    c.strokeStyle = navy; c.lineWidth = 3; c.strokeRect(at + 18, 18, COL - 36, H - 36);
+    c.lineWidth = 1; c.strokeRect(at + 25, 25, COL - 50, H - 50);
     if (logo) {
-      const lw = Math.min(140, 80 * logo.width / logo.height), lh = lw * logo.height / logo.width;
-      c.drawImage(logo, left(0, lw), 70 - lh / 2, lw, lh);
+      // A faint logo behind the figures.
+      const mw = 430, mh = mw * logo.height / logo.width;
+      c.save(); c.globalAlpha = .05; c.drawImage(logo, at + (COL - mw) / 2, 560 - mh / 2, mw, mh); c.restore();
+      const lw = Math.min(150, 82 * logo.width / logo.height), lh = lw * logo.height / logo.width;
+      c.drawImage(logo, left(0, lw), 86 - lh / 2, lw, lh);
     }
-    write(billName(), 160, inner - 160, 55, 33, { bold: true, color: CONFIG.colors.navy, align: "end" });
-    write(SCHOOL[lang].address, 160, inner - 160, 100, 15, { color: "#5d6b7e", align: "end" });
-    c.fillStyle = CONFIG.colors.navy; c.fillRect(left(0, inner), 128, inner, 50);
-    write(t("challanTitle") + " — " + monthName(month), 14, inner - 290, 153, 22, { bold: true, color: "#fff" });
-    write(t(copy), inner - 260, 246, 153, 20, { bold: true, color: CONFIG.colors.accent, align: "end" });
+    write(billName(), 165, inner - 165, 70, 36, { bold: true, color: navy, align: "end" });
+    write(SCHOOL[lang].address, 165, inner - 165, 115, 15, { color: "#5d6b7e", align: "end" });
+    band(144, 5, brand);
+    band(160, 52, navy);
+    write(t("challanTitle") + " — " + monthName(month), 16, inner - 260, 186, 23, { bold: true, color: "#fff" });
+    band(169, 34, "#fff", inner - 214, 200);
+    write(t(copy), inner - 208, 188, 187, 18, { bold: true, color: brand, align: "center" });
 
-    const label = { color: "#5d6b7e", size: 17 }, value = { bold: true };
-    let y = 196;
-    for (const [key, val] of [["challanNo", ltr(e.no)], ["student", e.s.name], ["father_name", e.s.father_name],
-      ["class_id", e.cls], ["student_no", ltr(e.s.student_no)], ["due_date", day(dueDay(month))]])
-      y = row(y, 46, [[t(key), 230, label], [val || "—", inner - 230, value]]);
+    const label = { color: "#5d6b7e", size: 16, fill: "#f1f3f6" }, value = { bold: true }, half_ = inner / 2;
+    const two = (y, a, av, b, bv, bo = value) => row(y, 44, [[t(a), 150, label], [av || "—", half_ - 150, value], [t(b), 150, label], [bv || "—", half_ - 150, bo]]);
+    let y = 226;
+    y = two(y, "challanNo", ltr(e.no), "student_no", ltr(e.s.student_no));
+    y = row(y, 44, [[t("student"), 150, label], [e.s.name, inner - 150, { bold: true, size: 20 }]]);
+    y = row(y, 44, [[t("father_name"), 150, label], [e.s.father_name || "—", inner - 150, value]]);
+    y = two(y, "class_id", e.cls, "month", monthName(month));
+    y = two(y, "issued", day(issued), "due_date", day(dueDay(month)), { bold: true, color: brand });
 
-    y += 18;
-    const widths = [70, inner - 290, 220];
-    const line = (no, text, amount) => y = row(y, 50, [[no, widths[0], { align: "center" }], [text, widths[1]], [amount, widths[2], { bold: true, align: "end" }]]);
-    y = row(y, 46, [["#", widths[0], { bold: true, align: "center" }], [t("description"), widths[1], { bold: true }], [t("amount"), widths[2], { bold: true, align: "end" }]], "#eef1f5");
+    y += 14;
+    const widths = [64, inner - 264, 200], head = { bold: true, color: "#fff", fill: navy };
+    y = row(y, 42, [["#", widths[0], { ...head, align: "center" }], [t("description"), widths[1], head], [t("amount"), widths[2], { ...head, align: "end" }]]);
+    const line = (no, text, amount) => y = row(y, 44, [[no, widths[0], { align: "center" }], [text, widths[1]], [amount, widths[2], { bold: true, align: "end" }]]);
     const shown = e.now.length > 3 ? [{ title: e.now.map(feeTitle).join(rtl ? "، " : ", "), sum: e.now.reduce((n, i) => n + balance(i), 0) }]
       : e.now.map(i => ({ title: feeTitle(i), sum: balance(i) }));
     shown.forEach((r, i) => line(String(i + 1), r.title + " — " + monthName(month), num(r.sum)));
     const months = [...new Set(e.old.map(i => i.month.slice(0, 7)))];
     const range = !months.length ? "" : " (" + (months.length > 2 ? monthName(months[0]) + " – " + monthName(months[months.length - 1]) : months.map(monthName).join(rtl ? "، " : ", ")) + ")";
     line(String(shown.length + 1), t("arrears") + range, num(e.arrears));
-    y = row(y, 56, [[t("totalDue"), inner - 220, { bold: true, size: 23 }], [num(e.total), 220, { bold: true, size: 25, align: "end" }]], "#f7e9e9");
+    y = row(y, 58, [[t("totalDue"), inner - 250, { bold: true, size: 24, color: accent, fill: navy }], [num(e.total), 250, { bold: true, size: 28, color: "#fff", fill: brand, align: "end" }]]);
 
     // Filled in by hand at the office; these sit at a fixed height on every page.
-    y = 872;
-    for (const key of ["received", "paid_on", "balance"]) y = row(y, 52, [[t(key), 280, label], ["", inner - 280]]);
-    [["guardian", 0], ["officeSign", inner - 300]].forEach(([key, s]) => {
-      c.fillStyle = "#2b2c2e"; c.fillRect(left(s, 300), 1124, 300, 2);
-      write(t(key), s, 300, 1146, 17, { color: "#5d6b7e", align: "center" });
+    band(756, 36, "#e7eaef");
+    write(t("officeUse"), 14, inner - 28, 774, 18, { bold: true, color: navy });
+    y = row(792, 46, [[t("method"), 170, label], ["", inner - 170]]);
+    ["cash", "bank", "online"].forEach((key, i) => {
+      const s = 190 + i * 200;
+      c.strokeStyle = navy; c.lineWidth = 2; c.strokeRect(left(s, 20), 805, 20, 20);
+      write(t(key), s + 32, 150, 815, 18);
     });
-    write(t("payBy") + " " + day(dueDay(month)), 0, inner, 1196, 18, { bold: true, color: CONFIG.colors.brand, align: "center" });
+    y = row(y, 46, [[t("received"), 170, label], ["", half_ - 170], [t("paid_on"), 150, label], ["", half_ - 150]]);
+    row(y, 46, [[t("balance"), 170, label], ["", half_ - 170], [t("receipt_no"), 150, label], ["", half_ - 150]]);
+
+    c.strokeStyle = "#b9c0ca"; c.lineWidth = 1.2; c.strokeRect(left(0, inner), 946, inner, 138);
+    write(t("instructions"), 14, inner - 28, 966, 18, { bold: true, color: brand });
+    [t("note1") + " " + day(dueDay(month)), t("note2"), t("note3")].forEach((text, i) => write("•  " + text, 14, inner - 28, 1000 + i * 31, 16));
+
+    [["guardian", 10], ["officeSign", inner - 290]].forEach(([key, s]) => {
+      c.fillStyle = "#2b2c2e"; c.fillRect(left(s, 280), 1152, 280, 2);
+      write(t(key), s, 280, 1176, 17, { color: "#5d6b7e", align: "center" });
+    });
   };
 
+  const issued = today();
   for (let n = 0; n < list.length; n++) {
     c.fillStyle = "#fff"; c.fillRect(0, 0, W, H);
-    column(list[n], rtl ? COL : 0, "parentCopy");
-    column(list[n], rtl ? 0 : COL, "officeCopy");
+    column(list[n], rtl ? COL : 0, "parentCopy", issued);
+    column(list[n], rtl ? 0 : COL, "officeCopy", issued);
     // The cutting line.
     c.save(); c.strokeStyle = "#8a93a0"; c.lineWidth = 2; c.setLineDash([14, 10]);
     c.beginPath(); c.moveTo(COL, 20); c.lineTo(COL, H - 20); c.stroke(); c.restore();
