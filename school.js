@@ -38,7 +38,7 @@ async function attendanceView(box) {
   if (!classes.some(c => String(c.id) === view.cls)) view.cls = String(classes[0].id);
   view.tab = view.tab || "mark"; view.date = view.date || today(); view.month = view.month || thisMonth();
   const classId = Number(view.cls), className = x.classes[classId];
-  const students = (await rows("students", "name")).filter(s => s.class_id === classId && s.active !== false);
+  const students = (await studentRows()).filter(s => s.class_id === classId && s.active !== false);
   const tab = (key, label) => {
     const b = h("button", { type: "button", className: "chip", textContent: t(label), onclick: () => { view.tab = key; draw(); } });
     b.setAttribute("aria-pressed", view.tab === key);
@@ -205,7 +205,7 @@ async function issueFees(box, x, students) {
 
 async function feesView(box) {
   view.month = view.month || thisMonth(); view.cls = view.cls || ""; view.status = view.status || "";
-  const [x, students] = await Promise.all([lookups(), rows("students", "name")]);
+  const [x, students] = await Promise.all([lookups(), studentRows()]);
   if (view.issue) return issueFees(box, x, students);
   if (view.collect) return collectView(box, x, students);
   if (view.id != null) return invoiceView(box, x, students);
@@ -218,8 +218,8 @@ async function feesView(box) {
   const scope = (view.cls ? x.classes[view.cls] : t("allClasses")) + "  •  " + monthName(month);
   const report = (label, name, list) => pdfButton(label, name + " " + month, () => ({
     title: t(label), subtitle: scope, landscape: true,
-    blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 2], [t("class_id"), 1.2], [t("guardian_phone"), 1.7], [t("invoice"), 1.3], [t("amount"), 1.3], [t("paid"), 1.3], [t("balance"), 1.3]],
-      rows: list.map(i => { const s = byStudent[i.student_id]; return [ltr(s.student_no), s.name, x.classes[s.class_id], s.guardian_phone && ltr(s.guardian_phone), ltr(i.invoice_no), money(i.amount), money(i.paid), money(balance(i))]; }) },
+    blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 2], [t("class_id"), 1.2], ...(role === "head" ? [[t("guardian_phone"), 1.7]] : []), [t("invoice"), 1.3], [t("amount"), 1.3], [t("paid"), 1.3], [t("balance"), 1.3]],
+      rows: list.map(i => { const s = byStudent[i.student_id]; return [ltr(s.student_no), s.name, x.classes[s.class_id], ...(role === "head" ? [s.guardian_phone && ltr(s.guardian_phone)] : []), ltr(i.invoice_no), money(i.amount), money(i.paid), money(balance(i))]; }) },
       { type: "totals", items: [[t("amount"), money(sum(list, i => i.amount))], [t("paid"), money(sum(list, i => i.paid))], [t("balance"), money(sum(list, balance))]] }]
   }));
 
@@ -271,7 +271,7 @@ async function studentExtras(box, r, x, toolbar) {
     blocks: [
       { type: "pairs", title: t("personal"), items: [[t("name"), r.name], [t("father_name"), r.father_name], [t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""]] },
       { type: "pairs", title: t("enrolment"), items: [[t("student_no"), ltr(r.student_no)], [t("class_id"), x.classes[r.class_id]], [t("admission_date"), r.admission_date ? day(r.admission_date) : ""], [t("status"), t(stateOf(r))]] },
-      { type: "pairs", title: t("guardian"), items: [[t("guardian_name"), r.guardian_name], [t("guardian_phone"), r.guardian_phone && ltr(r.guardian_phone)], [t("address"), r.address]] },
+      { type: "pairs", title: t("guardian"), items: [[t("guardian_name"), r.guardian_name], ...(role === "head" ? [[t("guardian_phone"), r.guardian_phone && ltr(r.guardian_phone)]] : []), [t("address"), r.address]] },
       ...(setup ? [{ type: "pairs", title: t("feeDetails"), items: [[t("admissionFee"), feeText(setup, r, "admission")], [t("monthlyFee"), feeText(setup, r, "tuition")]] }] : []),
       ...(marks_ && !failed ? [{ type: "pairs", title: t("attendance"), items: ["present", "absent", "late"].map(k => [t(k), String(n[k])]) }] : []),
       ...(marks_ && tests.length ? [{ type: "table", title: t("marks"), columns: [[t("test"), 3], [t("date"), 1.6], [t("obtained"), 1], [t("total"), 1]],
@@ -351,7 +351,7 @@ async function marksView(box) {
   const classId = Number(view.cls), subjects = allowed.filter(s => s.class_id === classId);
   if (!subjects.some(s => String(s.id) === view.sub)) view.sub = String(subjects[0].id);
   const subjectId = Number(view.sub);
-  const students = (await rows("students", "name")).filter(s => s.class_id === classId && s.active !== false);
+  const students = (await studentRows()).filter(s => s.class_id === classId && s.active !== false);
   const all = await rows("test_marks", "date", false, { eq: { class_id: classId, subject_id: subjectId } });
   const id = m => m.date + "|" + m.title;
   const tests = [...new Map(all.map(m => [id(m), m])).values()];
@@ -410,7 +410,7 @@ async function marksView(box) {
 
 // Head Admin: cancel an admission, or record that a student has left, with date and reason.
 async function standingForm(box) {
-  const r = (await rows("students", "name")).find(s => s.id === view.standing);
+  const r = (await studentRows()).find(s => s.id === view.standing);
   if (!r || !canEdit()) return go("students");
   let due = 0;
   try { due = (await rows("fee_invoices", "id", true, { eq: { student_id: r.id } })).reduce((n, i) => n + balance(i), 0); } catch (e) {}
@@ -449,7 +449,7 @@ function certificateDoc(r, x, invoices) {
 // Head Admin: move a whole class up, or mark it as having completed its studies.
 async function promoteView(box) {
   if (!canEdit()) return go("classes");
-  const x = await lookups(), classes = x.classRows.filter(c => c.active), all = await rows("students", "name");
+  const x = await lookups(), classes = x.classRows.filter(c => c.active), all = await studentRows();
   if (!classes.length) return go("classes");
   if (!classes.some(c => String(c.id) === view.from)) view.from = String(classes[0].id);
   if (view.to === view.from) view.to = "";
@@ -501,7 +501,7 @@ async function resultsView(box) {
   if (!chosen.length) return box.append(card(null, emptyState("marks", t("empty"))));
   const subjects = x.subjectRows.filter(s => chosen.some(m => m.subject_id === s.id));
   const missing = x.subjectRows.filter(s => s.class_id === classId && s.active && !subjects.includes(s));
-  const students = (await rows("students", "name")).filter(s => chosen.some(m => m.student_id === s.id));
+  const students = (await studentRows()).filter(s => chosen.some(m => m.student_id === s.id));
   const list = students.map(s => {
     // The newest mark counts if a test name was used twice in one subject.
     const got = subjects.map(j => chosen.filter(m => m.student_id === s.id && m.subject_id === j.id).pop());

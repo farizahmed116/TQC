@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.5.1";
+const APP_VERSION = "2.6.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -44,9 +44,9 @@ applyLayout();
 
 // What each role can open. The database enforces the same rules.
 const PAGES = {
-  head: ["students","attendance","marks","fees","donations","teachers","classes","subjects","users","log","settings"],
+  head: ["students","attendance","marks","comments","fees","donations","teachers","classes","subjects","users","log","settings"],
   accountant: ["students","fees","donations","settings"],
-  teacher: ["students","attendance","marks","classes","subjects","settings"]
+  teacher: ["students","attendance","marks","comments","classes","subjects","settings"]
 };
 const PER_PAGE = 25;
 
@@ -64,6 +64,7 @@ const ICONS = {
   marks:"M4 20h4L19 9l-4-4L4 16zM13 7l4 4M13 20h7",
   attendance:"M5 4h14v17H5zM9 2v4M15 2v4M8 14l3 3 5-6", fees:"M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01",
   donations:"M12 21s-8-5-8-11a4.500 4.500 0 0 1 8-3 4.500 4.500 0 0 1 8 3c0 6-8 11-8 11z",
+  comments:"M4 4h16v12H9l-5 4z",
   download:"M12 3v12M7 11l5 5 5-5M4 21h16", plus:"M12 5v14M5 12h14", check:"M4 12l5 5L20 6", refresh:"M20 11a8 8 0 0 0-14-5l-2 2M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4"
 };
 
@@ -221,7 +222,7 @@ function logLine(r) {
 }
 const logRow = r => {
   const line = logLine(r);
-  const name = { allowed_users: "teachers", assignments: "teachers", fee_invoices: "fees", fee_payments: "fees", class_fees: "fees", student_fees: "fees", test_marks: "marks" }[r.table_name] || r.table_name;
+  const name = { allowed_users: "teachers", assignments: "teachers", fee_invoices: "fees", fee_payments: "fees", class_fees: "fees", student_fees: "fees", test_marks: "marks", student_comments: "comments", student_contacts: "students" }[r.table_name] || r.table_name;
   return h("div", { className: "act" }, h("i", {}, icon(ICONS[name] ? name : "log")),
     h("div", {}, h("b", { textContent: line.what }), h("small", { textContent: line.by })), h("time", { textContent: line.at }));
 };
@@ -252,13 +253,14 @@ const VIEWS = {
   marks: box => marksView(box),
   fees: box => feesView(box),
   donations: box => donationsView(box),
+  comments: box => commentsView(box),
 
   async home(box) {
     // The accountant and head also need this month's fees; the head needs the latest activity.
     const later = p => p.then(v => ({ v }), e => ({ e }));
     const activity = role === "head" ? later(rows("activity_log", "id", false, {}, 5)) : null;
     const bills = role !== "teacher" ? later(rows("fee_invoices", "id", true, { eq: { month: thisMonth() + "-01" } })) : null;
-    const [x, students] = await Promise.all([lookups(), rows("students", "name")]);
+    const [x, students] = await Promise.all([lookups(), studentRows()]);
     const active = list => list.filter(r => r.active !== false).length;
     box.append(h("div", { className: "banner" }, h("h2", { textContent: t("salam") + (lang === "ur" ? "، " : ", ") + $("who").textContent }),
       h("p", { textContent: t(role) + "  •  " + new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) })));
@@ -282,6 +284,15 @@ const VIEWS = {
     // The accountant has no classes screen.
     if (role === "accountant") stats.querySelector(".classes").onclick = () => go("students");
     box.append(stats);
+    const reminder = backupReminder();
+    if (reminder) box.append(reminder);
+    if (role === "head" && !guest) try {
+      const open = await rows("student_comments", "id", false, { eq: { resolved: false } });
+      if (open.length) {
+        const byStudent = Object.fromEntries((await studentRows()).map(s => [s.id, s]));
+        box.append(card(t("newComments") + " (" + open.length + ")", open.slice(0, 5).map(c => commentItem(c, byStudent[c.student_id], x)), btn(t("comments"), "outline", () => go("comments"))));
+      }
+    } catch (e) {}
     const panels = h("div", { className: "panels" }, classChart(x, students));
     if (role === "head") {
       const got = await activity;
@@ -309,7 +320,7 @@ const VIEWS = {
     if (view.edit) return studentForm(box);
     if (view.standing != null) return standingForm(box);
     if (view.id != null) return studentProfile(box);
-    const [x, data] = await Promise.all([lookups(), rows("students", "name")]);
+    const [x, data] = await Promise.all([lookups(), studentRows()]);
     const add = () => go("students", { edit: {} });
     view.query = view.query || ""; view.cls = view.cls || ""; view.status = view.status || ""; view.sort = view.sort || "name"; view.n = view.n || 1;
     const list = h("div");
@@ -317,8 +328,8 @@ const VIEWS = {
     box.append(h("div", { className: "toolbar" },
       pdfButton("downloadList", () => "students " + (x.classes[view.cls] || ""), () => ({
         title: t("students"), subtitle: (x.classes[view.cls] || t("allClasses")) + "  •  " + t("students") + ": " + found.length, landscape: true,
-        blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("name"), 1.8], [t("father_name"), 1.8], [t("class_id"), 1], [t("date_of_birth"), 1.3], [t("admission_date"), 1.3], [t("guardian_name"), 1.5], [t("guardian_phone"), 1.6], [t("address"), 2], [t("status"), .8]],
-          rows: found.map(r => [ltr(r.student_no), r.name, r.father_name, x.classes[r.class_id], r.date_of_birth && day(r.date_of_birth), r.admission_date && day(r.admission_date), r.guardian_name, r.guardian_phone && ltr(r.guardian_phone), r.address, t(stateOf(r))]) }]
+        blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("name"), 1.8], [t("father_name"), 1.8], [t("class_id"), 1], [t("date_of_birth"), 1.3], [t("admission_date"), 1.3], [t("guardian_name"), 1.5], ...(role === "head" ? [[t("guardian_phone"), 1.6]] : []), [t("address"), 2], [t("status"), .8]],
+          rows: found.map(r => [ltr(r.student_no), r.name, r.father_name, x.classes[r.class_id], r.date_of_birth && day(r.date_of_birth), r.admission_date && day(r.admission_date), r.guardian_name, ...(role === "head" ? [r.guardian_phone && ltr(r.guardian_phone)] : []), r.address, t(stateOf(r))]) }]
       })),
       canEdit() ? btn(t("addStudent"), "primary wide", add, "plus") : null),
       canEdit() ? h("button", { type: "button", className: "fab", onclick: add, ariaLabel: t("addStudent") }, icon("plus")) : "");
@@ -333,10 +344,10 @@ const VIEWS = {
       const from = (view.n - 1) * PER_PAGE, shown = found.slice(from, from + PER_PAGE);
       if (!found.length) return list.replaceChildren(emptyState("students", t(data.length ? "noMatch" : "noStudents"), canEdit() && !data.length ? btn(t("addStudent"), "primary", add, "plus") : null));
       list.replaceChildren(
-        table([t("student"), t("student_no"), t("class_id"), t("guardian_phone"), t("status")], shown.map(r => ({
+        table([t("student"), t("student_no"), t("class_id"), ...(role === "head" ? [t("guardian_phone")] : []), t("status")], shown.map(r => ({
           off: r.active === false, open: () => go("students", { id: r.id }),
           cells: [h("button", { type: "button", className: "who", onclick: () => go("students", { id: r.id }) }, avatar(r.name), h("span", {}, h("b", { textContent: r.name }), h("small", { textContent: [r.student_no, x.classes[r.class_id]].filter(Boolean).join(" · ") }))),
-            h("bdi", { textContent: r.student_no }), text(x.classes[r.class_id] || "—"), h("bdi", { textContent: r.guardian_phone || "—" }), stateBadge(r)]
+            h("bdi", { textContent: r.student_no }), text(x.classes[r.class_id] || "—"), ...(role === "head" ? [h("bdi", { textContent: r.guardian_phone || "—" })] : []), stateBadge(r)]
         }))),
         h("div", { className: "pager" }, h("small", { textContent: t("showing") + " " + (from + 1) + "–" + (from + shown.length) + " / " + found.length }),
           pages > 1 ? h("span", {}, btn("‹", "outline", () => { view.n = Math.max(1, view.n - 1); fill(); }), h("bdi", { textContent: view.n + " / " + pages }), btn("›", "outline", () => { view.n++; fill(); })) : null));
@@ -379,7 +390,7 @@ const VIEWS = {
   async classes(box) {
     if (view.promote) return promoteView(box);
     if (view.edit) return classForm(box);
-    const [x, students] = await Promise.all([lookups(), rows("students", "name")]);
+    const [x, students] = await Promise.all([lookups(), studentRows()]);
     if (canEdit()) box.append(h("div", { className: "toolbar" },
       btn(t("promote"), "outline", () => go("classes", { promote: true })), btn(t("addSubject"), "outline", () => go("subjects", { edit: {} }), "plus"), btn(t("addClass"), "primary", () => go("classes", { edit: {} }), "plus")));
     const teacherOf = c => x.links.filter(a => a.class_id === c.id).map(a => x.users.find(u => u.email === a.teacher_email)).filter(Boolean).map(userName);
@@ -447,6 +458,8 @@ const VIEWS = {
         btn(t("shareApp"), "primary", shareApp), btn(t("logout"), "outline", logout)),
       card(t("updateCenter"), h("div", { className: "state" }, icon("refresh"), h("b", { textContent: t("version") + " " + APP_VERSION }),
         btn(t("checkUpdate"), "primary", async () => { if (await isCurrent()) toast(t("upToDate")); })))));
+    const backup = backupCard();
+    if (backup) box.append(backup);
   }
 };
 
@@ -483,19 +496,21 @@ function subjectTable(x) {
 }
 
 async function studentProfile(box) {
-  const [x, list] = await Promise.all([lookups(), rows("students", "name")]), r = list.find(s => s.id === view.id);
+  const [x, list] = await Promise.all([lookups(), studentRows()]), r = list.find(s => s.id === view.id);
   if (!r) return go("students");
   const line = (label, value) => h("div", { className: "line" }, h("span", { textContent: label }), h("b", { textContent: value || "—", dir: "auto" }));
   const toolbar = h("div", { className: "toolbar" }, btn(t("back"), "outline", () => go("students")),
     canEdit() ? btn(t("edit"), "primary", () => go("students", { edit: r })) : null,
+    waButton(r, waMessage(r)),
     !canEdit() ? null : stateOf(r) === "active" ? btn(t("cancelAdmission"), "danger", () => go("students", { standing: r.id })) : btn(t("readmit"), "outline", () => readmit(r)));
   box.append(toolbar);
   box.append(h("div", { className: "panels profile" },
     h("div", { className: "panel center" }, avatar(r.name), h("h2", { textContent: r.name }), h("bdi", { textContent: r.student_no }), h("div", {}, stateBadge(r))),
     card(t("overview"), stateOf(r) === "active" ? null : [line(t("status"), t(stateOf(r))), line(t("statusDate"), r.status_date ? day(r.status_date) : ""), line(t("reason"), r.status_reason)], line(t("father_name"), r.father_name), line(t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""),
       line(t("class_id"), x.classes[r.class_id]), line(t("admission_date"), r.admission_date ? day(r.admission_date) : ""),
-      line(t("guardian_name"), r.guardian_name), line(t("guardian_phone"), r.guardian_phone), line(t("address"), r.address))));
+      line(t("guardian_name"), r.guardian_name), role === "head" ? line(t("guardian_phone"), r.guardian_phone) : null, line(t("address"), r.address))));
   await studentExtras(box, r, x, toolbar);
+  await studentComments(box, r, x);
 }
 
 // One form builder for every record. Returns the typed values to onSave, which returns an error or nothing.
@@ -598,11 +613,15 @@ async function studentForm(box) {
     ["enrolment", [["class_id","select",true, x.classRows.filter(c => c.active || c.id === row.class_id).map(c => [c.id, c.name])],["admission_date","date"],["student_no","auto"]]],
     ["guardian", [["guardian_name","text"],["guardian_phone","tel"],["address","text"]]],
     ...(setup ? [["feeDetails", [["admission","select",true,choices],["admission_custom","number"],["tuition","select",true,choices],["tuition_custom","number"]]]] : [])
-  ], start, async ({ admission, admission_custom, tuition, tuition_custom, ...values }) => {
+  ], start, async ({ admission, admission_custom, tuition, tuition_custom, guardian_phone, ...values }) => {
     const q = client.from("students");
     const { data, error } = await (saved.id === undefined ? q.insert(values) : q.update(values).eq("id", saved.id)).select();
     if (error) return error;
     saved = data[0];
+    if (role === "head") {
+      const unsaved = (await client.from("student_contacts").upsert([{ student_id: saved.id, guardian_phone }], { onConflict: "student_id" })).error;
+      if (unsaved) return unsaved;
+    }
     if (!setup) return;
     const fees = { student_id: saved.id, admission, admission_custom, tuition, tuition_custom };
     const failed = (await client.from("student_fees").upsert([fees], { onConflict: "student_id" })).error;
@@ -738,7 +757,7 @@ function listen() {
   if (channel) return;
   channel = client.channel("db").on("postgres_changes", { event: "*", schema: "public" }, () => {
     clearTimeout(timer);
-    timer = setTimeout(() => { if (!view.edit && !view.times && !document.querySelector("dialog") && !document.activeElement.matches("input,select")) draw(); }, 500);
+    timer = setTimeout(() => { if (!view.edit && !view.times && !document.querySelector("dialog") && !document.activeElement.matches("input,select,textarea")) draw(); }, 500);
   }).subscribe();
 }
 

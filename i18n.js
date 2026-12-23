@@ -9,6 +9,10 @@ const TEXT = {
     fund_zakat:"زکوٰۃ", fund_sadaqah:"صدقہ", fund_donation:"عطیہ", fund_fitrah:"فطرہ", fund_other:"دیگر", allFunds:"تمام مدیں", allTime:"شروع سے اب تک", total_sum:"کل رقم",
     receiptNo:"رسید نمبر", receivedFrom:"شکریہ کے ساتھ وصول کیا از", sumOf:"رقم (الفاظ میں)", onAccountOf:"بابت", payBy:"ذریعہ ادائیگی", signature:"وصول کنندہ", stampReceived:"وصول ہوا", stampCancelled:"منسوخ",
     receiptPdf:"رسید PDF", receiptReady:"رسید تیار ہے — نمبر", cancelReceipt:"رسید منسوخ کریں", cancel_reason:"منسوخ کرنے کی وجہ", donationReport:"ڈونیشن رپورٹ",
+    comments:"کمنٹس", comment:"کمنٹ", commentHint:"اس طالب علم کے بارے میں ہیڈ کو لکھیں", sendToHead:"ہیڈ کو بھیجیں", commentEmpty:"پہلے کمنٹ لکھیں۔", commentSent:"ہیڈ کو بھیج دیا گیا", newComments:"نئے کمنٹس", noComments:"کوئی کھلا کمنٹ نہیں", open:"نیا", resolved:"حل ہو گیا", markResolved:"حل ہو گیا", outcome:"ہیڈ کا نوٹ", outcomeHint:"کیا کارروائی ہوئی؟ (اختیاری)", commentHow:"کمنٹ لکھنے کے لیے «طلبہ» میں طالب علم کو کھولیں۔",
+    whatsapp:"WhatsApp", waHello:"السلام علیکم!", waAbout:"آپ کے بچے کے بارے میں", student_comments:"کمنٹ", student_contacts:"سرپرست کا نمبر",
+    backup:"بیک اپ", backupText:"سارا ریکارڈ اس موبائل کے Downloads میں محفوظ کریں۔ اس میں ذاتی معلومات ہیں، کسی کو نہ بھیجیں۔", backupExcel:"Excel فائل", backupFull:"مکمل بیک اپ", lastBackup:"آخری بیک اپ (اس فون پر)", never:"ابھی نہیں", preparingBackup:"بیک اپ بن رہا ہے…", backupError:"بیک اپ نہیں بن سکا۔ کچھ بھی محفوظ نہیں ہوا۔", backupDue:"ایک ہفتے سے بیک اپ نہیں لیا گیا۔", backupNow:"بیک اپ لیں",
+    
     guestBtn:"بطور مہمان دیکھیں", guest:"مہمان", demoNote:"یہ فرضی نمونہ ڈیٹا ہے۔ یہاں کچھ بدلا نہیں جا سکتا۔", home:"ہوم", logout:"لاگ آؤٹ", head:"ہیڈ ایڈمن", accountant:"اکاؤنٹنٹ", teacher:"ٹیچر",
     students:"طلبہ", teachers:"اساتذہ", classes:"کلاسیں", subjects:"مضامین", users:"صارفین", assignments:"اساتذہ کی ذمہ داریاں", log:"سرگرمی ریکارڈ",
     add:"نیا شامل کریں", edit:"ترمیم", save:"محفوظ کریں", cancel:"واپس", remove:"ہٹائیں", sure:"کیا واقعی ہٹانا ہے؟", search:"تلاش کریں", empty:"ابھی کچھ نہیں ہے۔",
@@ -44,6 +48,10 @@ const TEXT = {
     fund_zakat:"Zakat", fund_sadaqah:"Sadaqah", fund_donation:"Donation", fund_fitrah:"Fitrah", fund_other:"Other", allFunds:"All funds", allTime:"All time", total_sum:"Total",
     receiptNo:"Receipt No", receivedFrom:"Received with thanks from", sumOf:"The sum of", onAccountOf:"On account of", payBy:"By", signature:"Received by", stampReceived:"RECEIVED", stampCancelled:"CANCELLED",
     receiptPdf:"Receipt PDF", receiptReady:"Receipt ready — No.", cancelReceipt:"Cancel receipt", cancel_reason:"Reason for cancelling", donationReport:"Donation report",
+    comments:"Comments", comment:"Comment", commentHint:"Tell the Head Admin about this student", sendToHead:"Send to Head", commentEmpty:"Write the comment first.", commentSent:"Sent to the Head Admin", newComments:"New comments", noComments:"No open comments", open:"Open", resolved:"Resolved", markResolved:"Mark resolved", outcome:"Head's note", outcomeHint:"What was done? (optional)", commentHow:"To write a comment, open the student under Students.",
+    whatsapp:"WhatsApp", waHello:"Assalamu alaikum!", waAbout:"About your child", student_comments:"Comment", student_contacts:"Guardian number",
+    backup:"Backup", backupText:"Saves every record to this phone's Downloads. It holds personal information; do not share it.", backupExcel:"Excel file", backupFull:"Full backup", lastBackup:"Last backup (on this phone)", never:"Never", preparingBackup:"Preparing the backup…", backupError:"The backup failed. Nothing was saved.", backupDue:"No backup for a week.", backupNow:"Back up now",
+    
     guestBtn:"View as guest", guest:"Guest", demoNote:"This is invented sample data. Nothing can be changed here.", home:"Home", logout:"Sign out", head:"Head Admin", accountant:"Accountant", teacher:"Teacher",
     students:"Students", teachers:"Teachers", classes:"Classes", subjects:"Subjects", users:"Users", assignments:"Teacher assignments", log:"Activity log",
     add:"Add new", edit:"Edit", save:"Save", cancel:"Back", remove:"Remove", sure:"Remove this?", search:"Search", empty:"Nothing here yet.",

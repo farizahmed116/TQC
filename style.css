@@ -238,5 +238,8 @@ html.app .mark{flex:1}
 .score{width:96px;text-align:center}
 .hint{color:var(--muted);font-size:.9em;margin:6px 0}
 .donation{padding:10px 0;border-bottom:1px solid var(--gray)}.donation .line{border:0;padding:0}.donation .toolbar{margin:8px 0 0}
+textarea{width:100%;padding:8px 12px;border:1px solid #d5dde6;border-radius:10px;background:#fff;color:var(--ink);font:inherit;resize:vertical}
+.donation>input{margin:6px 0}
+.wa{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:4px 16px;border-radius:10px;background:#0b7a45;color:#fff;text-decoration:none}
 .feePreview{font-weight:700;color:var(--emerald);white-space:pre-wrap}
 label[hidden]{display:none!important}
