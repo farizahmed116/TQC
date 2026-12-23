@@ -63,8 +63,7 @@ async function drawChallans(list, month) {
       const lw = Math.min(150, 82 * logo.width / logo.height), lh = lw * logo.height / logo.width;
       c.drawImage(logo, left(0, lw), 86 - lh / 2, lw, lh);
     }
-    write(billName(), 165, inner - 165, 70, 36, { bold: true, color: navy, align: "end" });
-    write(SCHOOL[lang].address, 165, inner - 165, 115, 15, { color: "#5d6b7e", align: "end" });
+    write(billName(), 0, inner, 86, 42, { bold: true, color: navy, align: "center" });
     band(144, 5, brand);
     band(160, 52, navy);
     write(t("challanTitle") + " — " + monthName(month), 16, inner - 260, 186, 23, { bold: true, color: "#fff" });
