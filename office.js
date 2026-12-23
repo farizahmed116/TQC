@@ -48,7 +48,7 @@ async function sharePdf(name, doc) {
   toast(t("preparing"));
   try {
     const blob = toPdf(await drawPages(doc));
-    const file = new File([blob], ("TQC " + name).replace(/[\\/:*?"<>|#&']+/g, " ").replace(/\s+/g, "-") + ".pdf", { type: "application/pdf" });
+    const file = new File([blob], (CONFIG.code + " " + name).replace(/[\\/:*?"<>|#&']+/g, " ").replace(/\s+/g, "-") + ".pdf", { type: "application/pdf" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; }
       catch (e) { if (e.name === "AbortError") return; }

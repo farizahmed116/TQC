@@ -84,3 +84,5 @@ const TEXT = {
     INSERT:"added", UPDATE:"changed", DELETE:"removed", allowed_users:"User"
   }
 };
+// Each school uses its own short name.
+for (const words of Object.values(TEXT)) { words.title = CONFIG.code; words.shareText = words.shareText.replace("TQC", CONFIG.code); }

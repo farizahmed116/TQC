@@ -1,6 +1,12 @@
 // Supabase project URL and PUBLISHABLE (anon) key only.
 // Never put the secret / service_role key here: this repository is public.
 const CONFIG = {
+  code: "TQC", apk: "https://github.com/farizahmed116/TQC/releases/latest/download/TQC.apk",
+  colors: { navy: "#333436", brand: "#c60000", accent: "#ff9b9b" },
+  school: {
+    en: { name: "The Quran Class", address: "H # 29, Zeeshan Housing Society, New Citizen Colony, Qasimabad Hyderabad." },
+    ur: { name: "دی قرآن کلاس", address: "مکان نمبر 29، ذیشان ہاؤسنگ سوسائٹی، نیو سٹیزن کالونی، قاسم آباد، حیدرآباد۔" }
+  },
   url: "https://mneswbtwbeksvvelasfv.supabase.co",
   key: "sb_publishable_wtlkGOGp_4Cb0kDhU7o9yw_4wrI0Ab5"
 };

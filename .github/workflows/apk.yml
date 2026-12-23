@@ -35,7 +35,7 @@ jobs:
             git push
           fi
       - run: gradle -p android assembleRelease --no-daemon
-      - run: cp android/app/build/outputs/apk/release/app-release.apk TQC.apk
-      - run: gh release create "v${{ github.run_number }}" TQC.apk --title "TQC APK ${{ github.run_number }}" --notes "Signed with the school's permanent key." --latest
+      - run: cp android/app/build/outputs/apk/tqc/release/app-tqc-release.apk TQC.apk && cp android/app/build/outputs/apk/furqan/release/app-furqan-release.apk DarulFurqan.apk
+      - run: gh release create "v${{ github.run_number }}" TQC.apk DarulFurqan.apk --title "TQC APK ${{ github.run_number }}" --notes "Signed with the school's permanent key." --latest
         env:
           GH_TOKEN: ${{ github.token }}

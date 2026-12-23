@@ -25,8 +25,13 @@
 
 **Currency and time:** PKR, Asia/Karachi.
 
+## Schools
+- TQC: the repository root; Supabase project mneswbtwbeksvvelasfv.
+- Madrasa Darul Furqan: folder `furqan/` (own `config.js`, logo, icons, manifest); its own Supabase project, first set up with `furqan/setup.sql`; student numbers start DF-.
+- Code is shared. After changing `index.html` or `version.json` run `python3 tools/schools.py`. Every new `update_X.Y.sql` must be run in **each** school's database.
+- Android: one project with two flavors (`tqc`, `furqan`); one workflow run releases TQC.apk and DarulFurqan.apk.
+
 ## Planned, not built yet
-1. Second school, Madrasa Darul Furqan: separate Supabase project (separate data), same code with its own name, logo, address, link and APK (needs its own Android package ID). The owner of both is head in both, with an "owner" account that another head cannot remove (update_2.8.sql; owners are set by SQL only). Owners are in practice mode (update_2.9.sql); run it in every school database, and again after adding any new table. Waiting for logo, head's Gmail and spelling confirmation.
 2. Parents' read-only login.
 3. Optional: dashboard quick buttons, student photo, Hijri date, new training video.
 4. Left for later by the owner: daily sabaq / sabqi / manzil record.

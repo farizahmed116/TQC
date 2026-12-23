@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.8.0";
+const APP_VERSION = "2.9.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -480,10 +480,10 @@ function deleteButton(u) {
 
 async function shareApp() {
   const link = location.origin + location.pathname;
-  const message = t("shareText") + "\n" + link + "\nAndroid APK: https://github.com/farizahmed116/TQC/releases/latest/download/TQC.apk";
+  const message = t("shareText") + "\n" + link + "\nAndroid APK: " + CONFIG.apk;
   menu(false);
   try {
-    if (navigator.share) return await navigator.share({ title: "TQC", text: message });
+    if (navigator.share) return await navigator.share({ title: CONFIG.code, text: message });
     await navigator.clipboard.writeText(message);
     toast(t("copied"));
   } catch (e) {

@@ -59,13 +59,13 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp }) 
     c = canvas.getContext("2d");
     pages.push(canvas);
     c.fillStyle = "#fff"; c.fillRect(0, 0, W, H);
-    c.fillStyle = "#c60000"; c.fillRect(0, 150, W, 6);
+    c.fillStyle = CONFIG.colors.brand; c.fillRect(0, 150, W, 6);
     if (logo) {
-      const lw = 250, lh = lw * logo.height / logo.width;
+      const lw = Math.min(250, 130 * logo.width / logo.height), lh = lw * logo.height / logo.width;
       c.drawImage(logo, left(0, lw), (150 - lh) / 2, lw, lh);
     }
-    write(title, inner - 640, 640, 40, 32, { bold: true, color: "#333436", align: "end" });
-    write(SCHOOL[lang].name, inner - 640, 640, 84, 20, { bold: true, color: "#c60000", align: "end" });
+    write(title, inner - 640, 640, 40, 32, { bold: true, color: CONFIG.colors.navy, align: "end" });
+    write(SCHOOL[lang].name, inner - 640, 640, 84, 20, { bold: true, color: CONFIG.colors.brand, align: "end" });
     wrap(SCHOOL[lang].address, 640, 15).slice(0, 2).forEach((line, i) => write(line, inner - 640, 640, 112 + i * (rtl ? 26 : 20), 15, { color: "#5d6b7e", align: "end" }));
     y = 185;
     if (subtitle) { write(subtitle, 0, inner, y, 21, { color: "#5d6b7e" }); y += lineH(21) + 12; }
@@ -74,7 +74,7 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp }) 
   const heading = text => {
     if (!text) return;
     room(lineH(24) + 90);
-    write(text, 0, inner, y, 24, { bold: true, color: "#333436" });
+    write(text, 0, inner, y, 24, { bold: true, color: CONFIG.colors.navy });
     y += lineH(24) + 6;
   };
 
@@ -103,7 +103,7 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp }) 
         const h = Math.max(...lines.map(l => l.length)) * lineH(size) + 12;
         if (!head && room(h)) row(b.columns.map(col => col[0]), true);
         if (head) room(h + 80);
-        if (head || shade) { c.fillStyle = head ? "#333436" : "#f5f7fa"; c.fillRect(M, y, inner, h); }
+        if (head || shade) { c.fillStyle = head ? CONFIG.colors.navy : "#f5f7fa"; c.fillRect(M, y, inner, h); }
         let s = 0;
         lines.forEach((l, i) => {
           l.forEach((text, n) => write(text, s + pad, widths[i] - 2 * pad, y + 6 + n * lineH(size), size, { bold: head, color: head ? "#fff" : "#2b2c2e" }));
@@ -120,8 +120,8 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp }) 
       const h = lineH(24) + 20;
       for (const [label, value] of b.items) {
         room(h);
-        c.fillStyle = "#333436"; c.fillRect(left(inner - 560, 560), y + 6, 560, h - 4);
-        write(label, inner - 540, 250, y + 14, 22, { color: "#ff9b9b" });
+        c.fillStyle = CONFIG.colors.navy; c.fillRect(left(inner - 560, 560), y + 6, 560, h - 4);
+        write(label, inner - 540, 250, y + 14, 22, { color: CONFIG.colors.accent });
         write(value, inner - 280, 260, y + 14, 24, { bold: true, color: "#fff", align: "end" });
         y += h + 2;
       }
@@ -152,7 +152,7 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp }) 
 
   pages.forEach((canvas, i) => {
     c = canvas.getContext("2d");
-    c.fillStyle = "#c60000"; c.fillRect(M, H - 72, inner, 2);
+    c.fillStyle = CONFIG.colors.brand; c.fillRect(M, H - 72, inner, 2);
     write(t("printedOn") + " " + day(new Date()), 0, 500, H - 62, 16, { color: "#5d6b7e" });
     write(ltr((i + 1) + " / " + pages.length), inner - 200, 200, H - 62, 16, { color: "#5d6b7e", align: "end" });
     // Sample data must never pass for a real record.
@@ -195,7 +195,7 @@ function toPdf({ pages, landscape }) {
 function saveBlob(blob, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = ("TQC " + name.trim()).replace(/[\\/:*?"<>|#&']+/g, " ").replace(/\s+/g, "-") + ".pdf";
+  a.download = (CONFIG.code + " " + name.trim()).replace(/[\\/:*?"<>|#&']+/g, " ").replace(/\s+/g, "-") + ".pdf";
   document.body.append(a);
   a.click();
   a.remove();

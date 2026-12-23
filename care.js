@@ -118,7 +118,7 @@ function xlsx(sheets, rtl) {
 
 const BACKUP_TABLES = [["allowed_users","email"],["classes","id"],["subjects","id"],["students","id"],["student_contacts","student_id"],["assignments","id"],["attendance","id"],["test_marks","id"],
   ["class_fees","class_id"],["student_fees","student_id"],["fee_invoices","id"],["fee_payments","id"],["donations","id"],["expenses","id"],["student_comments","id"],["activity_log","id"]];
-const backupKey = "tqcBackup";
+const backupKey = "tqcBackup" + (CONFIG.code === "TQC" ? "" : "-" + CONFIG.code);
 function lastBackup() { try { return Number(localStorage.getItem(backupKey)) || 0; } catch (e) { return 0; } }
 
 function saveFile(blob, name) {
@@ -165,8 +165,8 @@ async function makeBackup(kind) {
   toast(t("preparingBackup"));
   try {
     const data = await readAll();
-    if (kind === "excel") saveFile(xlsx(backupSheets(data), lang === "ur"), "TQC-" + today() + ".xlsx");
-    else saveFile(new Blob([JSON.stringify({ app: "TQC", version: APP_VERSION, made: new Date().toISOString(), tables: data })], { type: "application/json" }), "TQC-full-backup-" + today() + ".json");
+    if (kind === "excel") saveFile(xlsx(backupSheets(data), lang === "ur"), CONFIG.code.replace(/ /g, "-") + "-" + today() + ".xlsx");
+    else saveFile(new Blob([JSON.stringify({ app: CONFIG.code, version: APP_VERSION, made: new Date().toISOString(), tables: data })], { type: "application/json" }), CONFIG.code.replace(/ /g, "-") + "-full-backup-" + today() + ".json");
     try { localStorage.setItem(backupKey, Date.now()); } catch (e) {}
     toast(t("downloaded"));
   } catch (e) { toast(t("backupError")); }

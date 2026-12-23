@@ -2,6 +2,11 @@ plugins { id "com.android.application" }
 android {
     namespace "io.github.farizahmed116.tqc"
     compileSdk 34
+    flavorDimensions "school"
+    productFlavors {
+        tqc { dimension "school"; manifestPlaceholders = [startUrl: "https://farizahmed116.github.io/TQC/"] }
+        furqan { dimension "school"; applicationId "io.github.farizahmed116.furqan"; manifestPlaceholders = [startUrl: "https://farizahmed116.github.io/TQC/furqan/"] }
+    }
     defaultConfig {
         applicationId "io.github.farizahmed116.tqc"
         minSdk 21

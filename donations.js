@@ -2,10 +2,7 @@
 const FUNDS = ["zakat","sadaqah","donation","fitrah","other"];
 const AYAH = "مَّثَلُ الَّذِينَ يُنفِقُونَ أَمْوَالَهُمْ فِي سَبِيلِ اللَّهِ كَمَثَلِ حَبَّةٍ أَنبَتَتْ سَبْعَ سَنَابِلَ فِي كُلِّ سُنبُلَةٍ مِّائَةُ حَبَّةٍ ۗ وَاللَّهُ يُضَاعِفُ لِمَن يَشَاءُ ۗ وَاللَّهُ وَاسِعٌ عَلِيمٌ";
 const AYAH_URDU = "جو لوگ اپنا مال خدا کی راہ میں خرچ کرتے ہیں ان (کے مال) کی مثال اس دانے کی سی ہے جس سے سات بالیں اگیں اور ہر ایک بال میں سو سو دانے ہوں اور خدا جس (کے مال) کو چاہتا ہے زیادہ کرتا ہے۔ وہ بڑی کشائش والا اور سب کچھ جاننے والا ہے۔";
-const SCHOOL = {
-  en: { name: "The Quran Class", address: "H # 29, Zeeshan Housing Society, New Citizen Colony, Qasimabad Hyderabad." },
-  ur: { name: "دی قرآن کلاس", address: "مکان نمبر 29، ذیشان ہاؤسنگ سوسائٹی، نیو سٹیزن کالونی، قاسم آباد، حیدرآباد۔" }
-};
+const SCHOOL = CONFIG.school;
 
 const ONES_EN = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
 const TENS_EN = "x x twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
@@ -53,12 +50,12 @@ async function drawReceipt(d) {
   };
 
   c.fillStyle = "#fff"; c.fillRect(0, 0, W, H);
-  c.strokeStyle = "#c60000"; c.lineWidth = 6; c.strokeRect(30, 30, W - 60, H - 60);
-  if (logo) { const lw = 300; c.drawImage(logo, at(0, lw), 70, lw, lw * logo.height / logo.width); }
+  c.strokeStyle = CONFIG.colors.brand; c.lineWidth = 6; c.strokeRect(30, 30, W - 60, H - 60);
+  if (logo) { const lw = Math.min(300, 150 * logo.width / logo.height); c.drawImage(logo, at(0, lw), 70, lw, lw * logo.height / logo.width); }
   const school = SCHOOL[lang], cx = at(320, inner - 320) + (inner - 320) / 2;
   write(school.name, cx, ur ? 115 : 105, 68, { bold: true, align: "center", max: inner - 340 });
   write(school.address, cx, ur ? 200 : 180, 26, { color: "#5d6b7e", align: "center", max: inner - 340 });
-  c.fillStyle = "#c60000"; c.fillRect(M, 235, inner, 4);
+  c.fillStyle = CONFIG.colors.brand; c.fillRect(M, 235, inner, 4);
 
   field(t("receiptNo"), ltr(String(d.receipt_no)), 0, 500, 295);
   field(t("date"), day(d.received_on), inner - 500, 500, 295);
@@ -68,12 +65,12 @@ async function drawReceipt(d) {
   field(t("payBy"), t(d.method) + (d.ref_no ? " — " + ltr(d.ref_no) : ""), 0, inner, 635);
 
   // Amount box on the reading side, signature line on the other.
-  c.strokeStyle = "#333436"; c.lineWidth = 4; c.strokeRect(at(0, 470), 700, 470, 100);
+  c.strokeStyle = CONFIG.colors.navy; c.lineWidth = 4; c.strokeRect(at(0, 470), 700, 470, 100);
   write(money(d.amount), at(0, 470) + 235, 752, 46, { bold: true, align: "center", rtl: false, max: 440 });
   const sx = at(inner - 520, 520);
-  c.fillStyle = "#333436"; c.fillRect(sx, 795, 520, 2);
+  c.fillStyle = CONFIG.colors.navy; c.fillRect(sx, 795, 520, 2);
   write(t("signature") + ": " + nameOf(d.received_by), sx + 260, 828, 26, { color: "#5d6b7e", align: "center", max: 510 });
-  const stamp = d.cancelled ? { text: t("stampCancelled"), color: "#c60000" } : { text: t("stampReceived"), color: "#167c68" };
+  const stamp = d.cancelled ? { text: t("stampCancelled"), color: CONFIG.colors.brand } : { text: t("stampReceived"), color: "#167c68" };
   c.save();
   c.translate(sx + 260, 728); c.rotate(-0.12);
   c.strokeStyle = stamp.color; c.globalAlpha = .88; c.lineWidth = 7; c.strokeRect(-180, -58, 360, 116);
@@ -95,7 +92,7 @@ async function drawReceipt(d) {
   };
   let y = lines(AYAH, 36, arabic, 905, 62, "#1f2022", true);
   y = lines(AYAH_URDU, 27, urdu, y + 8, 54, "#4a4c50");
-  write("سورۃ البقرۃ 2:261", W / 2, y + 4, 20, { color: "#c60000", font: urdu, align: "center", rtl: true });
+  write("سورۃ البقرۃ 2:261", W / 2, y + 4, 20, { color: CONFIG.colors.brand, font: urdu, align: "center", rtl: true });
 
   // Sample data must never pass for a real record.
   if (guest) { c.save(); c.translate(W / 2, H / 2); c.rotate(-0.5); write("نمونہ SAMPLE", 0, 0, 150, { bold: true, color: "#b4423c2e", align: "center" }); c.restore(); }
