@@ -26,7 +26,7 @@
 **Currency and time:** PKR, Asia/Karachi.
 
 ## Planned, not built yet
-1. Second school, Madrasa Darul Furqan: separate Supabase project (separate data), same code with its own name, logo, address, link and APK (needs its own Android package ID). The owner of both is head in both, with an "owner" account that another head cannot remove. Waiting for logo, head's Gmail and spelling confirmation.
+1. Second school, Madrasa Darul Furqan: separate Supabase project (separate data), same code with its own name, logo, address, link and APK (needs its own Android package ID). The owner of both is head in both, with an "owner" account that another head cannot remove (update_2.8.sql; owners are set by SQL only). Waiting for logo, head's Gmail and spelling confirmation.
 2. Parents' read-only login.
 3. Optional: dashboard quick buttons, student photo, Hijri date, new training video.
 4. Left for later by the owner: daily sabaq / sabqi / manzil record.
