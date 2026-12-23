@@ -272,6 +272,7 @@ async function studentExtras(box, r, x, toolbar) {
     toolbar.append(pdfButton("certificate", "leaving " + r.student_no, () => certificateDoc(r, x, invoices), "primary"));
   toolbar.append(admissionButton(r, x, setup));
   if (canEdit()) toolbar.append(btn(t("courseCertificate"), "primary", () => go("students", { id: r.id, course: true }), "download"));
+  if (canEdit()) toolbar.append(btn(t("shahadah"), "primary", () => go("students", { id: r.id, shahadah: true }), "download"));
   toolbar.append(pdfButton("recordPdf", "student " + r.student_no, () => ({
     title: t("recordPdf"), subtitle: ltr(r.student_no) + "  •  " + r.name,
     blocks: [

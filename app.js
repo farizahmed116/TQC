@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.18.0";
+const APP_VERSION = "2.19.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -503,6 +503,7 @@ async function studentProfile(box) {
   const [x, list] = await Promise.all([lookups(), studentRows()]), r = list.find(s => s.id === view.id);
   if (!r) return go("students");
   if (view.course && canEdit()) return certificateForm(box, r, x);
+  if (view.shahadah && canEdit()) return shahadahForm(box, r, x);
   const line = (label, value) => h("div", { className: "line" }, h("span", { textContent: label }), h("b", { textContent: value || "—", dir: "auto" }));
   const toolbar = h("div", { className: "toolbar" }, btn(t("back"), "outline", () => go("students")),
     canEdit() ? btn(t("edit"), "primary", () => go("students", { edit: r })) : null,
@@ -764,7 +765,7 @@ function listen() {
   if (channel) return;
   channel = client.channel("db").on("postgres_changes", { event: "*", schema: "public" }, () => {
     clearTimeout(timer);
-    timer = setTimeout(() => { if (!view.edit && !view.times && !view.course && !document.querySelector("dialog") && !document.activeElement.matches("input,select,textarea")) draw(); }, 500);
+    timer = setTimeout(() => { if (!view.edit && !view.times && !view.course && !view.shahadah && !document.querySelector("dialog") && !document.activeElement.matches("input,select,textarea")) draw(); }, 500);
   }).subscribe();
 }
 

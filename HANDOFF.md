@@ -43,3 +43,5 @@
 
 ## Admission form and course certificate (both schools)
 `papers.js`. The certificate is head-only, typed in each time and not stored in the database.
+
+- Arabic shahadah (2.19.0, both schools, head only): shahadah.js writes the details in Amiri (amiri.ttf, OFL) over shahadah-m/f.jpg. The pictures hold the fixed text in Traditional Arabic; rebuild them with `python3 tools/shahadah.py <Traditional Arabic .ttf>`. Never commit that font file.
