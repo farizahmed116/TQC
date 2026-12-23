@@ -57,28 +57,31 @@ async function drawReceipt(d) {
   write(school.address, cx, ur ? 200 : 180, 26, { color: "#5d6b7e", align: "center", max: inner - 340 });
   c.fillStyle = CONFIG.colors.brand; c.fillRect(M, 235, inner, 4);
 
-  field(t("receiptNo"), ltr(String(d.receipt_no)), 0, 500, 295);
-  field(t("date"), day(d.received_on), inner - 500, 500, 295);
-  field(t("receivedFrom"), d.donor_name, 0, inner, 380);
-  field(t("sumOf"), amountWords(d.amount, ur), 0, inner, 465);
-  field(t("onAccountOf"), fundName(d), 0, inner, 550);
-  field(t("payBy"), [t(d.method), d.account, d.ref_no && ltr(d.ref_no)].filter(Boolean).join(" — "), 0, inner, 635);
+  // Without the verse (TQC) the lines spread out to fill the page.
+  const verse = !CONFIG.noVerse, row = n => verse ? 295 + n * 85 : 310 + n * 115, drop = verse ? 0 : 180;
+  field(t("receiptNo"), ltr(String(d.receipt_no)), 0, 500, row(0));
+  field(t("date"), day(d.received_on), inner - 500, 500, row(0));
+  field(t("receivedFrom"), d.donor_name, 0, inner, row(1));
+  field(t("sumOf"), amountWords(d.amount, ur), 0, inner, row(2));
+  field(t("onAccountOf"), fundName(d), 0, inner, row(3));
+  field(t("payBy"), [t(d.method), d.account, d.ref_no && ltr(d.ref_no)].filter(Boolean).join(" — "), 0, inner, row(4));
 
   // Amount box on the reading side, signature line on the other.
-  c.strokeStyle = CONFIG.colors.navy; c.lineWidth = 4; c.strokeRect(at(0, 470), 700, 470, 100);
-  write(money(d.amount), at(0, 470) + 235, 752, 46, { bold: true, align: "center", rtl: false, max: 440 });
+  c.strokeStyle = CONFIG.colors.navy; c.lineWidth = 4; c.strokeRect(at(0, 470), 700 + drop, 470, 100);
+  write(money(d.amount), at(0, 470) + 235, 752 + drop, 46, { bold: true, align: "center", rtl: false, max: 440 });
   const sx = at(inner - 520, 520);
-  c.fillStyle = CONFIG.colors.navy; c.fillRect(sx, 795, 520, 2);
-  write(t("signature") + ": " + nameOf(d.received_by), sx + 260, 828, 26, { color: "#5d6b7e", align: "center", max: 510 });
+  c.fillStyle = CONFIG.colors.navy; c.fillRect(sx, 795 + drop, 520, 2);
+  write(t("signature") + ": " + nameOf(d.received_by), sx + 260, 828 + drop, 26, { color: "#5d6b7e", align: "center", max: 510 });
   const stamp = d.cancelled ? { text: t("stampCancelled"), color: CONFIG.colors.brand } : { text: t("stampReceived"), color: "#167c68" };
   c.save();
-  c.translate(sx + 260, 728); c.rotate(-0.12);
+  c.translate(sx + 260, 728 + drop); c.rotate(-0.12);
   c.strokeStyle = stamp.color; c.globalAlpha = .88; c.lineWidth = 7; c.strokeRect(-180, -58, 360, 116);
   c.lineWidth = 2; c.strokeRect(-168, -46, 336, 92);
   write(stamp.text, 0, 0, ur ? 46 : 50, { bold: true, color: stamp.color, align: "center", max: 320 });
   c.restore();
 
   // The verse, always in Arabic, with its Urdu translation in smaller type.
+  if (verse) {
   c.fillStyle = "#f7f5ef"; c.fillRect(M, 865, inner, 285);
   const lines = (str, size, font, top, gap, color, bold) => {
     c.font = (bold ? "700 " : "400 ") + size + "px " + font;
@@ -93,6 +96,7 @@ async function drawReceipt(d) {
   let y = lines(AYAH, 36, arabic, 905, 62, "#1f2022", true);
   y = lines(AYAH_URDU, 27, urdu, y + 8, 54, "#4a4c50");
   write("سورۃ البقرۃ 2:261", W / 2, y + 4, 20, { color: CONFIG.colors.brand, font: urdu, align: "center", rtl: true });
+  }
 
   // Sample data must never pass for a real record.
   if (guest || practiceDirty()) { c.save(); c.translate(W / 2, H / 2); c.rotate(-0.5); write(guest ? "نمونہ SAMPLE" : t("practiceTag"), 0, 0, 150, { bold: true, color: "#b4423c2e", align: "center" }); c.restore(); }

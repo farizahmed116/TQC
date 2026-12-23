@@ -2,7 +2,7 @@
 // Never put the secret / service_role key here: this repository is public.
 const CONFIG = {
   // Monthly challans: the day of the month fees are due, and the name printed on fee papers.
-  challan: 10, receiptName: "TQC Institute",
+  challan: 10, receiptName: "TQC Institute", noVerse: true,
   code: "TQC", apk: "https://github.com/farizahmed116/TQC/releases/latest/download/TQC.apk",
   colors: { navy: "#333436", brand: "#c60000", accent: "#ff9b9b" },
   school: {
