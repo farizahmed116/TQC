@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.17.1";
+const APP_VERSION = "2.18.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -502,6 +502,7 @@ function subjectTable(x) {
 async function studentProfile(box) {
   const [x, list] = await Promise.all([lookups(), studentRows()]), r = list.find(s => s.id === view.id);
   if (!r) return go("students");
+  if (view.course && canEdit()) return certificateForm(box, r, x);
   const line = (label, value) => h("div", { className: "line" }, h("span", { textContent: label }), h("b", { textContent: value || "—", dir: "auto" }));
   const toolbar = h("div", { className: "toolbar" }, btn(t("back"), "outline", () => go("students")),
     canEdit() ? btn(t("edit"), "primary", () => go("students", { edit: r })) : null,
@@ -572,7 +573,7 @@ function formView(box, sections, row, onSave, onCancel) {
     const failed = await onSave(values);
     if (failed) {
       save.disabled = false;
-      error.textContent = t({ balance: "overPaid", amount: "badAmount", none: "noneToIssue", reason: "needReason", accountNeeded: "accountNeeded", paidToNeeded: "paidToNeeded" }[failed.message] || (/active head/.test(failed.message) ? "lastHead" : "saveError"));
+      error.textContent = t({ balance: "overPaid", amount: "badAmount", none: "noneToIssue", reason: "needReason", accountNeeded: "accountNeeded", paidToNeeded: "paidToNeeded", badMarks: "badMarks", failGrade: "failGrade" }[failed.message] || (/active head/.test(failed.message) ? "lastHead" : "saveError"));
     } else { toast(t("saved")); onCancel(); }
   };
   box.append(form);
@@ -763,7 +764,7 @@ function listen() {
   if (channel) return;
   channel = client.channel("db").on("postgres_changes", { event: "*", schema: "public" }, () => {
     clearTimeout(timer);
-    timer = setTimeout(() => { if (!view.edit && !view.times && !document.querySelector("dialog") && !document.activeElement.matches("input,select,textarea")) draw(); }, 500);
+    timer = setTimeout(() => { if (!view.edit && !view.times && !view.course && !document.querySelector("dialog") && !document.activeElement.matches("input,select,textarea")) draw(); }, 500);
   }).subscribe();
 }
 

@@ -40,3 +40,6 @@
 `challan.js`: one A4 per student (parent and office copy, side by side on a landscape page) from the Fees page. Enabled by `challan` (due day) and `receiptName` in `config.js`; Darul Furqan has neither.
 
 `update_3.1.sql` (TQC database only): the accountant can read parents' numbers.
+
+## Admission form and course certificate (both schools)
+`papers.js`. The certificate is head-only, typed in each time and not stored in the database.
