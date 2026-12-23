@@ -11,7 +11,7 @@ function loadImage(src) {
 
 // blocks: {type:"pairs",title,items:[[label,value]]} | {type:"table",title,columns:[[label,width]],rows} |
 //         {type:"totals",items} | {type:"sign",labels}
-async function drawPages({ title, subtitle, blocks, landscape, sample, stamp }) {
+async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, org }) {
   const rtl = lang === "ur", family = PDF_FONTS[lang];
   await Promise.allSettled([document.fonts.load("24px " + family, rtl ? "ابجد" : "abc"), document.fonts.load("700 24px " + family, rtl ? "ابجد" : "abc")]);
   const logo = await loadImage("logo.png?v=2.4.0");
@@ -65,7 +65,7 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp }) 
       c.drawImage(logo, left(0, lw), (150 - lh) / 2, lw, lh);
     }
     write(title, inner - 640, 640, 40, 32, { bold: true, color: CONFIG.colors.navy, align: "end" });
-    write(SCHOOL[lang].name, inner - 640, 640, 84, 20, { bold: true, color: CONFIG.colors.brand, align: "end" });
+    write(org || SCHOOL[lang].name, inner - 640, 640, 84, 20, { bold: true, color: CONFIG.colors.brand, align: "end" });
     wrap(SCHOOL[lang].address, 640, 15).slice(0, 2).forEach((line, i) => write(line, inner - 640, 640, 112 + i * (rtl ? 26 : 20), 15, { color: "#5d6b7e", align: "end" }));
     y = 185;
     if (subtitle) { write(subtitle, 0, inner, y, 21, { color: "#5d6b7e" }); y += lineH(21) + 12; }

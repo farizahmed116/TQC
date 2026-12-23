@@ -119,7 +119,7 @@ async function attendanceView(box) {
 // Documents for one invoice and one receipt.
 function invoiceDoc(i, s, x, payments) {
   return {
-    title: t("invoice"), subtitle: ltr(i.invoice_no) + "  •  " + monthName(i.month),
+    org: CONFIG.receiptName, title: t("invoice"), subtitle: ltr(i.invoice_no) + "  •  " + monthName(i.month),
     stamp: stampFor(balance(i), Number(i.paid)),
     blocks: [
       { type: "pairs", items: [[t("student"), s.name], [t("student_no"), ltr(s.student_no)], [t("father_name"), s.father_name], [t("class_id"), x.classes[s.class_id]],
@@ -134,7 +134,7 @@ function invoiceDoc(i, s, x, payments) {
 }
 function receiptDoc(p, i, s, x) {
   return {
-    title: t("receipt"), subtitle: ltr(p.receipt_no) + "  •  " + day(p.paid_on),
+    org: CONFIG.receiptName, title: t("receipt"), subtitle: ltr(p.receipt_no) + "  •  " + day(p.paid_on),
     stamp: stampFor(0, 1),
     blocks: [
       { type: "pairs", items: [[t("student"), s.name], [t("student_no"), ltr(s.student_no)], [t("father_name"), s.father_name], [t("class_id"), x.classes[s.class_id]],
@@ -229,6 +229,7 @@ async function feesView(box) {
     report("unpaidList", "unpaid fees", invoices.filter(i => feeState(i) !== "paid")),
     canMoney() ? btn(t("collectFee"), "primary", () => go("fees", { collect: true, month }), "fees") : null,
     canMoney() ? btn(t("issueMonthly"), "primary", () => issueMonthly(x, students, month), "plus") : null,
+    canMoney() && CONFIG.challan ? challanButton(students, x.classes, month, view.cls) : null,
     canMoney() ? btn(t("otherFee"), "outline", () => go("fees", { issue: true, month })) : null));
   box.append(statLine([["classes", "fees", t("billed"), money(sum(invoices, i => i.amount))], ["students", "check", t("collected"), money(sum(invoices, i => i.paid))], ["users", "log", t("balance"), money(sum(invoices, balance))]]));
   const shown = invoices.filter(i => !view.status || feeState(i) === view.status);
@@ -574,7 +575,7 @@ const stampFor = (due, paid) => due <= 0 ? { text: t("stampPaid"), color: "#167c
 function paidDoc(s, x, lines, date, method, account) {
   const sum = f => lines.reduce((n, l) => n + f(l), 0), due = sum(l => l.due);
   return {
-    title: t("paidInvoice"), subtitle: lines.map(l => ltr(l.receipt)).join("  "), stamp: stampFor(due, 1),
+    org: CONFIG.receiptName, title: t("paidInvoice"), subtitle: lines.map(l => ltr(l.receipt)).join("  "), stamp: stampFor(due, 1),
     blocks: [
       { type: "pairs", items: [[t("student"), s.name], [t("father_name"), s.father_name], [t("student_no"), ltr(s.student_no)], [t("class_id"), x.classes[s.class_id]], [t("paid_on"), day(date)], [t("method"), t(method)], ...(account ? [[t("accountShort"), account]] : []), [t("receivedBy"), $("who").textContent]] },
       { type: "table", columns: [[t("invoice"), 1.6], [t("description"), 2.6], [t("amount"), 1.4], [t("received"), 1.4], [t("balance"), 1.4]],
@@ -632,7 +633,9 @@ async function collectView(box, x, students) {
     const mine = students.filter(st => st.class_id === Number(view.cls) && (stateOf(st) === "active" || owed(st.id).length));
     const list = h("div");
     const fill = q => {
-      const found = mine.filter(st => [st.name, st.father_name, st.student_no].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
+      const want = q.trim().toLowerCase();
+      const byNumber = want.length > 2 ? students.filter(st => owed(st.id).some(i => String(i.invoice_no).toLowerCase().includes(want))) : [];
+      const found = [...new Set([...mine.filter(st => [st.name, st.father_name, st.student_no].join(" ").toLowerCase().includes(want)), ...byNumber])];
       list.replaceChildren(...(found.length ? found.map(st => h("button", { type: "button", className: "fee", onclick: () => go("fees", { collect: true, cls: view.cls, month: view.month, pupil: st.id }) },
         avatar(st.name), h("span", { className: "grow" }, h("b", { textContent: st.name, dir: "auto" }), h("small", { textContent: [st.father_name, ltr(st.student_no)].filter(Boolean).join(" · ") })),
         h("span", { className: "end" }, total(owed(st.id)) ? [h("b", { textContent: money(total(owed(st.id))) }), badge(t("unpaid"), "bad")] : badge(t("noDues"), "ok"))))
@@ -640,7 +643,7 @@ async function collectView(box, x, students) {
     };
     box.append(card(t("collectFee"), h("div", { className: "filters" },
       chooser(view.cls, t("class_id"), classes.map(c => [String(c.id), c.name]), v => { view.cls = v; draw(); }),
-      h("input", { type: "search", placeholder: t("searchName"), ariaLabel: t("search"), oninput: e => fill(e.target.value) })), list));
+      h("input", { type: "search", placeholder: t(CONFIG.challan ? "searchChallan" : "searchName"), ariaLabel: t("search"), oninput: e => fill(e.target.value) })), list));
     return fill("");
   }
   const due = owed(s.id).sort((a, b) => a.month.localeCompare(b.month) || a.id - b.id);
@@ -652,7 +655,7 @@ async function collectView(box, x, students) {
     const setup = await feeSetup(), fee = setup ? studentFee(setup, s, "tuition") : 0;
     const has = all.some(i => i.student_id === s.id && i.title === "" && i.month.slice(0, 7) === thisMonth());
     box.append(card(null, emptyState("fees", t("noDues"), fee > 0 && !has && stateOf(s) === "active" ? btn(t("makeThisMonth") + " — " + money(fee), "primary", async () => {
-      const { error } = await client.from("fee_invoices").insert({ student_id: s.id, month: thisMonth() + "-01", title: "", amount: fee });
+      const { error } = await client.from("fee_invoices").insert({ student_id: s.id, month: thisMonth() + "-01", title: "", amount: fee, ...(CONFIG.challan ? { due_date: dueDay(thisMonth()) } : {}) });
       toast(t(error ? "saveError" : "saved")); draw();
     }, "plus") : null)));
     return;
@@ -677,7 +680,7 @@ async function issueMonthly(x, students, month) {
   const has = new Set(existing.filter(i => i.title === "").map(i => i.student_id));
   const active = students.filter(s => stateOf(s) === "active" && s.class_id);
   const unset = [...new Set(active.filter(s => !Number((setup.classes[s.class_id] || {}).tuition_fee)).map(s => x.classes[s.class_id]))];
-  const list = active.filter(s => !has.has(s.id)).map(s => ({ student_id: s.id, month: month + "-01", title: "", amount: studentFee(setup, s, "tuition") })).filter(i => i.amount > 0);
+  const list = active.filter(s => !has.has(s.id)).map(s => ({ student_id: s.id, month: month + "-01", title: "", amount: studentFee(setup, s, "tuition"), ...(CONFIG.challan ? { due_date: dueDay(month) } : {}) })).filter(i => i.amount > 0);
   const warn = unset.length ? " " + t("feeNotSet") + " " + unset.join("، ") : "";
   if (!list.length) return toast(t("noneToIssue") + warn);
   if (!await ask(t("issueMonthly"), monthName(month) + ": " + list.length + " " + t("students") + "، " + money(list.reduce((n, i) => n + i.amount, 0)) + "." + warn, t("issueFees"))) return;
