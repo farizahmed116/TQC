@@ -155,15 +155,28 @@ function challanButton(students, classes, month, cls) {
   return b;
 }
 
-// Right after a payment: message the parent and send the paid invoice.
-// WhatsApp does not let a web page attach a file to a number, so these are two taps.
+// The whole receipt as a WhatsApp message, so it reaches the parent without choosing a chat.
+function paidMessage(s, p) {
+  const sum = n => "PKR " + Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const line = (key, value) => value ? t(key) + ": " + value : "";
+  return [
+    "*" + billName() + " — " + t("feeReceipt") + "*", t("waHello"), "",
+    line("student", s.name), line("father_name", s.father_name), line("student_no", ltr(s.student_no)), line("class_id", p.cls),
+    ...p.lines.flatMap(l => ["", line("challanNo", ltr(l.invoice.invoice_no)), line("receipt_no", ltr(l.receipt)),
+      feeTitle(l.invoice) + " — " + monthName(l.invoice.month) + ": " + sum(l.invoice.amount), line("received", sum(l.now))]),
+    "", line("paid_on", day(p.date)), line("method", t(p.method)),
+    "*" + t("totalReceived") + ": " + sum(p.amount) + "*", "*" + t("balance") + ": " + sum(p.due) + "*", "",
+    p.due > 0 ? t("waPartPaid") : "✅ " + t("waAllPaid"), t("waThanks")
+  ].filter((v, i, all) => v || all[i - 1]).join("\n");
+}
+
+// Right after a payment: one tap opens the parent's chat with the receipt already written.
+// WhatsApp does not let a web page attach a file to a number, so the PDF is a separate, optional step.
 function payShare(s) {
   if (!CONFIG.challan || guest || !lastPaid || lastPaid.pupil !== s.id) return null;
-  const message = [t("waHello"), t("waPaid") + " " + s.name + " (" + s.student_no + ")", t("received") + ": PKR " + lastPaid.amount.toLocaleString("en-US"),
-    t("balance") + ": PKR " + lastPaid.due.toLocaleString("en-US"), billName()].join("\n");
-  const chat = waButton(s, message);
-  if (chat) chat.textContent = t("openChat");
-  const send = btn(t(chat ? "sendPaidPdf" : "sendPdfWa"), "primary", async () => {
+  const chat = waButton(s, paidMessage(s, lastPaid));
+  if (chat) chat.textContent = t("sendMessage");
+  const send = btn(t("sendPdfWa"), chat ? "outline" : "primary", async () => {
     send.disabled = true;
     try { await sharePdf(lastPaid.name, lastPaid.doc()); } finally { send.disabled = false; }
   }, "download");

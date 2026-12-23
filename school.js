@@ -616,6 +616,7 @@ async function payFees(s, x, invoices, { amount, paid_on, method, account }) {
     return d;
   };
   lastPaid = { name: "paid " + s.student_no + " " + paid_on, doc: full, pupil: s.id,
+    lines: paying, cls: x.classes[s.class_id] || "", date: paid_on, method,
     amount: paying.reduce((n, l) => n + l.now, 0), due: lines.reduce((n, l) => n + l.due, 0) };
   await downloadPdf(lastPaid.name, full());
   return {};
