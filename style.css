@@ -237,5 +237,6 @@ html.app .mark{flex:1}
 .sideMe small{color:var(--accent)}
 .score{width:96px;text-align:center}
 .hint{color:var(--muted);font-size:.9em;margin:6px 0}
+.donation{padding:10px 0;border-bottom:1px solid var(--gray)}.donation .line{border:0;padding:0}.donation .toolbar{margin:8px 0 0}
 .feePreview{font-weight:700;color:var(--emerald);white-space:pre-wrap}
 label[hidden]{display:none!important}

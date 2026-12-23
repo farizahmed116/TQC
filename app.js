@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.4.0";
+const APP_VERSION = "2.5.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -44,8 +44,8 @@ applyLayout();
 
 // What each role can open. The database enforces the same rules.
 const PAGES = {
-  head: ["students","attendance","marks","fees","teachers","classes","subjects","users","log","settings"],
-  accountant: ["students","fees","settings"],
+  head: ["students","attendance","marks","fees","donations","teachers","classes","subjects","users","log","settings"],
+  accountant: ["students","fees","donations","settings"],
   teacher: ["students","attendance","marks","classes","subjects","settings"]
 };
 const PER_PAGE = 25;
@@ -63,6 +63,7 @@ const ICONS = {
   menu:"M4 6h16M4 12h16M4 18h16", more:"M5 12h.01M12 12h.01M19 12h.01", search:"M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5",
   marks:"M4 20h4L19 9l-4-4L4 16zM13 7l4 4M13 20h7",
   attendance:"M5 4h14v17H5zM9 2v4M15 2v4M8 14l3 3 5-6", fees:"M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01",
+  donations:"M12 21s-8-5-8-11a4.500 4.500 0 0 1 8-3 4.500 4.500 0 0 1 8 3c0 6-8 11-8 11z",
   download:"M12 3v12M7 11l5 5 5-5M4 21h16", plus:"M12 5v14M5 12h14", check:"M4 12l5 5L20 6", refresh:"M20 11a8 8 0 0 0-14-5l-2 2M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4"
 };
 
@@ -222,7 +223,7 @@ async function draw(fresh) {
 function logLine(r) {
   const d = r.new_data || r.old_data || {};
   return {
-    what: [t(r.table_name), d.invoice_no || d.receipt_no || d.name || d.full_name || nameOf(d.email || d.teacher_email), t(r.action)].filter(Boolean).join(" · "),
+    what: [t(r.table_name), d.invoice_no || d.donor_name || d.receipt_no || d.name || d.full_name || nameOf(d.email || d.teacher_email), t(r.action)].filter(Boolean).join(" · "),
     by: nameOf(r.user_email), at: new Date(r.at).toLocaleString(locale())
   };
 }
@@ -258,6 +259,7 @@ const VIEWS = {
   attendance: box => attendanceView(box),
   marks: box => marksView(box),
   fees: box => feesView(box),
+  donations: box => donationsView(box),
 
   async home(box) {
     const x = await lookups(), students = await rows("students", "name");
@@ -440,7 +442,7 @@ const VIEWS = {
       return b;
     }));
     box.append(h("div", { className: "panels" },
-      card(t("settings"), line(t("institution"), h("bdi", { textContent: "TQC" })), line(t("language"), seg), line(t("viewMode"), modes), line(t("currency"), h("bdi", { textContent: "PKR" })),
+      card(t("settings"), line(t("institution"), h("bdi", { textContent: SCHOOL[lang].name })), line(t("address"), h("bdi", { textContent: SCHOOL[lang].address, dir: "auto" })), line(t("language"), seg), line(t("viewMode"), modes), line(t("currency"), h("bdi", { textContent: "PKR" })),
         btn(t("shareApp"), "primary", shareApp), btn(t("logout"), "outline", logout)),
       card(t("updateCenter"), h("div", { className: "state" }, icon("refresh"), h("b", { textContent: t("version") + " " + APP_VERSION }),
         btn(t("checkUpdate"), "primary", async () => { if (await isCurrent()) toast(t("upToDate")); })))));

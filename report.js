@@ -65,7 +65,8 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp }) 
       c.drawImage(logo, left(0, lw), (150 - lh) / 2, lw, lh);
     }
     write(title, inner - 640, 640, 40, 32, { bold: true, color: "#333436", align: "end" });
-    write(t("tagline"), inner - 640, 640, 96, 17, { color: "#c60000", align: "end" });
+    write(SCHOOL[lang].name, inner - 640, 640, 84, 20, { bold: true, color: "#c60000", align: "end" });
+    wrap(SCHOOL[lang].address, 640, 15).slice(0, 2).forEach((line, i) => write(line, inner - 640, 640, 112 + i * (rtl ? 26 : 20), 15, { color: "#5d6b7e", align: "end" }));
     y = 185;
     if (subtitle) { write(subtitle, 0, inner, y, 21, { color: "#5d6b7e" }); y += lineH(21) + 12; }
   };
@@ -191,18 +192,22 @@ function toPdf({ pages, landscape }) {
   return new Blob(parts, { type: "application/pdf" });
 }
 
+function saveBlob(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = ("TQC " + name.trim()).replace(/[\\/:*?"<>|#&']+/g, " ").replace(/\s+/g, "-") + ".pdf";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  toast(t("downloaded"));
+}
+
 async function downloadPdf(name, doc) {
   toast(t("preparing"));
   try {
     const blob = toPdf(await drawPages({ ...doc, sample: guest }));
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = ("TQC " + (typeof name === "function" ? name() : name).trim()).replace(/[\\/:*?"<>|#&']+/g, " ").replace(/\s+/g, "-") + ".pdf";
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    toast(t("downloaded"));
+    saveBlob(blob, typeof name === "function" ? name() : name);
   } catch (e) {
     toast(t("pdfError"));
   }

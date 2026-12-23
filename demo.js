@@ -16,6 +16,9 @@ const DEMO = {
   activity_log: [{id:1,at:"2026-01-01T09:00:00Z",user_email:"head@example.com",action:"INSERT",table_name:"students",new_data:{name:"Sample Student A"}}]
 };
 
+// Invented donation for guest mode.
+DEMO.donations = [{id:1,receipt_no:1,donor_name:"Sample Donor",donor_phone:"",amount:5000,fund:"zakat",purpose:"",method:"cash",ref_no:"",received_on:new Date().toISOString().slice(0,10),received_by:"head@example.com",cancelled:false,cancel_reason:""}];
+
 // Invented fees and attendance for guest mode.
 (() => {
   const d = new Date(), pad = n => String(n).padStart(2, "0");
