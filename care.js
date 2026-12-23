@@ -1,8 +1,10 @@
 // Parent numbers (Head Admin only), teachers' comments, WhatsApp and backups.
 
-// Students with the parent's number attached. The database gives numbers to the Head Admin only.
+// Students with the parent's number attached. The database gives numbers to the Head Admin only,
+// and in TQC also to the accountant (read only).
+const seesPhones = () => role === "head" || (role === "accountant" && !!CONFIG.challan);
 async function studentRows() {
-  const head = role === "head";
+  const head = seesPhones();
   // Until the database update has run there is no contacts table; the number is then still on the student.
   const [students, contacts] = await Promise.all([rows("students", "name"), head && !guest ? rows("student_contacts", "student_id").catch(() => null) : []]);
   if (guest || !contacts) return students;
@@ -20,7 +22,7 @@ function waNumber(phone) {
   return /^\d{10,15}$/.test(n) ? n : "";
 }
 function waButton(s, message) {
-  if (role !== "head" || guest || !waNumber(s.guardian_phone)) return null;
+  if (!seesPhones() || guest || !waNumber(s.guardian_phone)) return null;
   return h("a", { className: "wa", target: "_blank", rel: "noopener", textContent: t("whatsapp"),
     href: "https://wa.me/" + waNumber(s.guardian_phone) + "?text=" + encodeURIComponent((practiceDirty() ? t("practiceTag") + "\n" : "") + message) });
 }

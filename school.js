@@ -221,8 +221,8 @@ async function feesView(box) {
   const scope = (view.cls ? x.classes[view.cls] : t("allClasses")) + "  •  " + monthName(month);
   const report = (label, name, list) => pdfButton(label, name + " " + month, () => ({
     title: t(label), subtitle: scope, landscape: true,
-    blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 2], [t("class_id"), 1.2], ...(role === "head" ? [[t("guardian_phone"), 1.7]] : []), [t("invoice"), 1.3], [t("amount"), 1.3], [t("paid"), 1.3], [t("balance"), 1.3]],
-      rows: list.map(i => { const s = byStudent[i.student_id]; return [ltr(s.student_no), s.name, x.classes[s.class_id], ...(role === "head" ? [s.guardian_phone && ltr(s.guardian_phone)] : []), ltr(i.invoice_no), money(i.amount), money(i.paid), money(balance(i))]; }) },
+    blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 2], [t("class_id"), 1.2], ...(seesPhones() ? [[t("guardian_phone"), 1.7]] : []), [t("invoice"), 1.3], [t("amount"), 1.3], [t("paid"), 1.3], [t("balance"), 1.3]],
+      rows: list.map(i => { const s = byStudent[i.student_id]; return [ltr(s.student_no), s.name, x.classes[s.class_id], ...(seesPhones() ? [s.guardian_phone && ltr(s.guardian_phone)] : []), ltr(i.invoice_no), money(i.amount), money(i.paid), money(balance(i))]; }) },
       { type: "totals", items: [[t("amount"), money(sum(list, i => i.amount))], [t("paid"), money(sum(list, i => i.paid))], [t("balance"), money(sum(list, balance))]] }]
   }));
 
@@ -275,7 +275,7 @@ async function studentExtras(box, r, x, toolbar) {
     blocks: [
       { type: "pairs", title: t("personal"), items: [[t("name"), r.name], [t("father_name"), r.father_name], [t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""]] },
       { type: "pairs", title: t("enrolment"), items: [[t("student_no"), ltr(r.student_no)], [t("class_id"), x.classes[r.class_id]], [t("admission_date"), r.admission_date ? day(r.admission_date) : ""], [t("status"), t(stateOf(r))]] },
-      { type: "pairs", title: t("guardian"), items: [[t("guardian_name"), r.guardian_name], ...(role === "head" ? [[t("guardian_phone"), r.guardian_phone && ltr(r.guardian_phone)]] : []), [t("address"), r.address]] },
+      { type: "pairs", title: t("guardian"), items: [[t("guardian_name"), r.guardian_name], ...(seesPhones() ? [[t("guardian_phone"), r.guardian_phone && ltr(r.guardian_phone)]] : []), [t("address"), r.address]] },
       ...(setup ? [{ type: "pairs", title: t("feeDetails"), items: [[t("admissionFee"), feeText(setup, r, "admission")], [t("monthlyFee"), feeText(setup, r, "tuition")]] }] : []),
       ...(marks_ && !failed ? [{ type: "pairs", title: t("attendance"), items: ["present", "absent", "late"].map(k => [t(k), String(n[k])]) }] : []),
       ...(marks_ && tests.length ? [{ type: "table", title: t("marks"), columns: [[t("test"), 3], [t("date"), 1.6], [t("obtained"), 1], [t("total"), 1]],

@@ -38,3 +38,5 @@
 
 ## Fee challans (TQC only)
 `challan.js`: one A4 per student (parent and office copy, side by side on a landscape page) from the Fees page. Enabled by `challan` (due day) and `receiptName` in `config.js`; Darul Furqan has neither.
+
+`update_3.1.sql` (TQC database only): the accountant can read parents' numbers.

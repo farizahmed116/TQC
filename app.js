@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.13.0";
+const APP_VERSION = "2.14.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -332,8 +332,8 @@ const VIEWS = {
     box.append(h("div", { className: "toolbar" },
       pdfButton("downloadList", () => "students " + (x.classes[view.cls] || ""), () => ({
         title: t("students"), subtitle: (x.classes[view.cls] || t("allClasses")) + "  •  " + t("students") + ": " + found.length, landscape: true,
-        blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("name"), 1.8], [t("father_name"), 1.8], [t("class_id"), 1], [t("date_of_birth"), 1.3], [t("admission_date"), 1.3], [t("guardian_name"), 1.5], ...(role === "head" ? [[t("guardian_phone"), 1.6]] : []), [t("address"), 2], [t("status"), .8]],
-          rows: found.map(r => [ltr(r.student_no), r.name, r.father_name, x.classes[r.class_id], r.date_of_birth && day(r.date_of_birth), r.admission_date && day(r.admission_date), r.guardian_name, ...(role === "head" ? [r.guardian_phone && ltr(r.guardian_phone)] : []), r.address, t(stateOf(r))]) }]
+        blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("name"), 1.8], [t("father_name"), 1.8], [t("class_id"), 1], [t("date_of_birth"), 1.3], [t("admission_date"), 1.3], [t("guardian_name"), 1.5], ...(seesPhones() ? [[t("guardian_phone"), 1.6]] : []), [t("address"), 2], [t("status"), .8]],
+          rows: found.map(r => [ltr(r.student_no), r.name, r.father_name, x.classes[r.class_id], r.date_of_birth && day(r.date_of_birth), r.admission_date && day(r.admission_date), r.guardian_name, ...(seesPhones() ? [r.guardian_phone && ltr(r.guardian_phone)] : []), r.address, t(stateOf(r))]) }]
       })),
       canEdit() ? btn(t("addStudent"), "primary wide", add, "plus") : null),
       canEdit() ? h("button", { type: "button", className: "fab", onclick: add, ariaLabel: t("addStudent") }, icon("plus")) : "");
@@ -348,10 +348,10 @@ const VIEWS = {
       const from = (view.n - 1) * PER_PAGE, shown = found.slice(from, from + PER_PAGE);
       if (!found.length) return list.replaceChildren(emptyState("students", t(data.length ? "noMatch" : "noStudents"), canEdit() && !data.length ? btn(t("addStudent"), "primary", add, "plus") : null));
       list.replaceChildren(
-        table([t("student"), t("student_no"), t("class_id"), ...(role === "head" ? [t("guardian_phone")] : []), t("status")], shown.map(r => ({
+        table([t("student"), t("student_no"), t("class_id"), ...(seesPhones() ? [t("guardian_phone")] : []), t("status")], shown.map(r => ({
           off: r.active === false, open: () => go("students", { id: r.id }),
           cells: [h("button", { type: "button", className: "who", onclick: () => go("students", { id: r.id }) }, avatar(r.name), h("span", {}, h("b", { textContent: r.name }), h("small", { textContent: [r.student_no, x.classes[r.class_id]].filter(Boolean).join(" · ") }))),
-            h("bdi", { textContent: r.student_no }), text(x.classes[r.class_id] || "—"), ...(role === "head" ? [h("bdi", { textContent: r.guardian_phone || "—" })] : []), stateBadge(r)]
+            h("bdi", { textContent: r.student_no }), text(x.classes[r.class_id] || "—"), ...(seesPhones() ? [h("bdi", { textContent: r.guardian_phone || "—" })] : []), stateBadge(r)]
         }))),
         h("div", { className: "pager" }, h("small", { textContent: t("showing") + " " + (from + 1) + "–" + (from + shown.length) + " / " + found.length }),
           pages > 1 ? h("span", {}, btn("‹", "outline", () => { view.n = Math.max(1, view.n - 1); fill(); }), h("bdi", { textContent: view.n + " / " + pages }), btn("›", "outline", () => { view.n++; fill(); })) : null));
@@ -512,7 +512,7 @@ async function studentProfile(box) {
     h("div", { className: "panel center" }, avatar(r.name), h("h2", { textContent: r.name }), h("bdi", { textContent: r.student_no }), h("div", {}, stateBadge(r))),
     card(t("overview"), stateOf(r) === "active" ? null : [line(t("status"), t(stateOf(r))), line(t("statusDate"), r.status_date ? day(r.status_date) : ""), line(t("reason"), r.status_reason)], line(t("father_name"), r.father_name), line(t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""),
       line(t("class_id"), x.classes[r.class_id]), line(t("admission_date"), r.admission_date ? day(r.admission_date) : ""),
-      line(t("guardian_name"), r.guardian_name), role === "head" ? line(t("guardian_phone"), r.guardian_phone) : null, line(t("address"), r.address))));
+      line(t("guardian_name"), r.guardian_name), seesPhones() ? line(t("guardian_phone"), r.guardian_phone) : null, line(t("address"), r.address))));
   await studentExtras(box, r, x, toolbar);
   await studentComments(box, r, x);
 }

@@ -167,6 +167,6 @@ function payShare(s) {
     send.disabled = true;
     try { await sharePdf(lastPaid.name, lastPaid.doc()); } finally { send.disabled = false; }
   }, "download");
-  const hint = chat ? "shareHint" : role === "head" ? "noNumber" : "shareHintNoNumber";
+  const hint = chat ? "shareHint" : seesPhones() ? "noNumber" : "shareHintNoNumber";
   return card(t("sendToParent"), h("p", { textContent: t(hint) }), h("div", { className: "toolbar" }, chat, send));
 }
