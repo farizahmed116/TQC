@@ -154,3 +154,19 @@ function challanButton(students, classes, month, cls) {
   }, "download");
   return b;
 }
+
+// Right after a payment: message the parent and send the paid invoice.
+// WhatsApp does not let a web page attach a file to a number, so these are two taps.
+function payShare(s) {
+  if (!CONFIG.challan || guest || !lastPaid || lastPaid.pupil !== s.id) return null;
+  const message = [t("waHello"), t("waPaid") + " " + s.name + " (" + s.student_no + ")", t("received") + ": PKR " + lastPaid.amount.toLocaleString("en-US"),
+    t("balance") + ": PKR " + lastPaid.due.toLocaleString("en-US"), billName()].join("\n");
+  const chat = waButton(s, message);
+  if (chat) chat.textContent = t("openChat");
+  const send = btn(t(chat ? "sendPaidPdf" : "sendPdfWa"), "primary", async () => {
+    send.disabled = true;
+    try { await sharePdf(lastPaid.name, lastPaid.doc()); } finally { send.disabled = false; }
+  }, "download");
+  const hint = chat ? "shareHint" : role === "head" ? "noNumber" : "shareHintNoNumber";
+  return card(t("sendToParent"), h("p", { textContent: t(hint) }), h("div", { className: "toolbar" }, chat, send));
+}

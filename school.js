@@ -182,6 +182,8 @@ async function invoiceView(box, x, students) {
     h("span", { className: "rowBtns" }, pdfButton("receipt", "receipt " + p.receipt_no, () => receiptDoc(p, i, s, x)),
       role === "head" && !guest ? btn(t("cancelRecord"), "outline", async () => { if (await remove("fee_payments", p.id)) draw(); }) : null)))
     : emptyState("fees", t("noPayments"))));
+  const share = payShare(s);
+  if (share) box.append(share);
   box.append(h("div", { className: "panels" }, info, side));
 }
 
@@ -613,7 +615,8 @@ async function payFees(s, x, invoices, { amount, paid_on, method, account }) {
     }
     return d;
   };
-  lastPaid = { name: "paid " + s.student_no + " " + paid_on, doc: full };
+  lastPaid = { name: "paid " + s.student_no + " " + paid_on, doc: full, pupil: s.id,
+    amount: paying.reduce((n, l) => n + l.now, 0), due: lines.reduce((n, l) => n + l.due, 0) };
   await downloadPdf(lastPaid.name, full());
   return {};
 }
@@ -650,6 +653,7 @@ async function collectView(box, x, students) {
   box.append(card(s.name, h("p", { textContent: [s.father_name, x.classes[s.class_id], ltr(s.student_no)].filter(Boolean).join(" · ") }),
     due.map(i => h("div", { className: "line" }, h("span", { textContent: feeTitle(i) + " — " + monthName(i.month) }), h("b", { textContent: money(balance(i)) }))),
     h("div", { className: "line" }, h("span", { textContent: t("balance") }), h("b", { textContent: money(total(due)) }))));
+  if (view.done) { const share = payShare(s); if (share) box.append(share); }
   if (lastPaid && view.done) box.append(h("div", { className: "toolbar" }, pdfButton("downloadAgain", lastPaid.name, lastPaid.doc, "primary")));
   if (!due.length) {
     const setup = await feeSetup(), fee = setup ? studentFee(setup, s, "tuition") : 0;
