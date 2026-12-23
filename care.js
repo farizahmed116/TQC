@@ -150,12 +150,12 @@ function backupSheets(d) {
       d.test_marks.map(m => [m.date, ...who(m.student_id), cls(m.class_id), (subjects[m.subject_id] || {}).name, m.title, num(m.total), num(m.obtained)])),
     sheet("fees", ["invoice","student_no","name","month","description","amount","paid","balance"],
       d.fee_invoices.map(i => [i.invoice_no, ...who(i.student_id), String(i.month).slice(0, 7), feeTitle(i), num(i.amount), num(i.paid), balance(i)])),
-    sheet("payments", ["receiptNo","invoice","name","date","amount","method"],
-      d.fee_payments.map(p => [p.receipt_no, (invoices[p.invoice_id] || {}).invoice_no, st((invoices[p.invoice_id] || {}).student_id).name, p.paid_on, num(p.amount), t(p.method)])),
-    sheet("donations", ["receiptNo","date","donor_name","donor_phone","fund","method","ref_no","amount","status"],
-      d.donations.map(r => [num(r.receipt_no), r.received_on, r.donor_name, r.donor_phone, fundName(r), t(r.method), r.ref_no, num(r.amount), r.cancelled ? t("stampCancelled") : ""])),
-    sheet("expenses", ["date","category","paid_to","note","fund","method","amount","status"],
-      d.expenses.map(e => [e.spent_on, t("cat_" + e.category), e.paid_to, e.note, fundLabel(e.fund), t(e.method), num(e.amount), e.cancelled ? t("stampCancelled") : ""])),
+    sheet("payments", ["receiptNo","invoice","name","date","amount","method","account"],
+      d.fee_payments.map(p => [p.receipt_no, (invoices[p.invoice_id] || {}).invoice_no, st((invoices[p.invoice_id] || {}).student_id).name, p.paid_on, num(p.amount), t(p.method), p.account])),
+    sheet("donations", ["receiptNo","date","donor_name","donor_phone","fund","method","account","ref_no","amount","status"],
+      d.donations.map(r => [num(r.receipt_no), r.received_on, r.donor_name, r.donor_phone, fundName(r), t(r.method), r.account, r.ref_no, num(r.amount), r.cancelled ? t("stampCancelled") : ""])),
+    sheet("expenses", ["date","category","paid_to","note","fund","method","account","amount","status"],
+      d.expenses.map(e => [e.spent_on, t("cat_" + e.category), e.paid_to, e.note, fundLabel(e.fund), t(e.method), e.account, num(e.amount), e.cancelled ? t("stampCancelled") : ""])),
     sheet("comments", ["date","student_no","name","comment","outcome"], d.student_comments.map(c => [String(c.created_at).slice(0, 10), ...who(c.student_id), c.note, c.resolve_note])),
     sheet("users", ["full_name","email","role_field","active"], d.allowed_users.map(u => [u.full_name, u.email, t(u.role), u.active ? t("active") : t("inactive")]))
   ];

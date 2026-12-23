@@ -138,7 +138,7 @@ function receiptDoc(p, i, s, x) {
     stamp: stampFor(0, 1),
     blocks: [
       { type: "pairs", items: [[t("student"), s.name], [t("student_no"), ltr(s.student_no)], [t("father_name"), s.father_name], [t("class_id"), x.classes[s.class_id]],
-        [t("invoice"), ltr(i.invoice_no)], [t("description"), feeTitle(i) + " — " + monthName(i.month)], [t("method"), t(p.method)], [t("receivedBy"), nameOf(p.received_by)]] },
+        [t("invoice"), ltr(i.invoice_no)], [t("description"), feeTitle(i) + " — " + monthName(i.month)], [t("method"), t(p.method)], ...(p.account ? [[t("accountShort"), p.account]] : []), [t("receivedBy"), nameOf(p.received_by)]] },
       { type: "totals", items: [[t("received"), money(p.amount)]] },
       { type: "sign", labels: [t("receivedBy"), t("guardian")] }
     ]
@@ -167,17 +167,18 @@ async function invoiceView(box, x, students) {
   const side = h("div");
   if (balance(i) > 0 && canMoney()) {
     const form = h("div");
-    formView(form, [["details", [["amount", "number", true], ["paid_on", "date", true], ["method", "select", true, ["cash", "bank", "online"].map(m => [m, t(m)])]]]],
+    formView(form, [["details", [["amount", "number", true], ["paid_on", "date", true], ["method", "select", true, ["cash", "bank", "online"].map(m => [m, t(m)])], ["account", "text"]]]],
       { amount: balance(i), paid_on: today(), method: "cash" },
       async values => {
         if (!(values.amount > 0) || values.amount > balance(i)) return { message: "balance" };
+        if (values.method !== "cash" && !values.account) return { message: "accountNeeded" };
         const result = await payFees(s, x, [i], values);
         return result.error;
       }, () => draw());
     side.append(h("h3", { textContent: t("collectFee") }), form);
   }
   side.append(card(t("payments"), payments.length ? payments.map(p => h("div", { className: "line" },
-    h("div", {}, h("b", { textContent: money(p.amount) }), h("small", { className: "block", textContent: [ltr(p.receipt_no), day(p.paid_on), t(p.method), nameOf(p.received_by)].filter(Boolean).join(" · ") })),
+    h("div", {}, h("b", { textContent: money(p.amount) }), h("small", { className: "block", textContent: [ltr(p.receipt_no), day(p.paid_on), t(p.method), p.account, nameOf(p.received_by)].filter(Boolean).join(" · ") })),
     h("span", { className: "rowBtns" }, pdfButton("receipt", "receipt " + p.receipt_no, () => receiptDoc(p, i, s, x)),
       role === "head" && !guest ? btn(t("cancelRecord"), "outline", async () => { if (await remove("fee_payments", p.id)) draw(); }) : null)))
     : emptyState("fees", t("noPayments"))));
@@ -570,12 +571,12 @@ function feeText(setup, s, kind) {
 const stampFor = (due, paid) => due <= 0 ? { text: t("stampPaid"), color: "#167c68" } : paid > 0 ? { text: t("stampPartial"), color: "#a77b16" } : { text: t("unpaid"), color: "#b4423c" };
 
 // The copy handed to the payer: what was paid now, what is still owed, and a stamp.
-function paidDoc(s, x, lines, date, method) {
+function paidDoc(s, x, lines, date, method, account) {
   const sum = f => lines.reduce((n, l) => n + f(l), 0), due = sum(l => l.due);
   return {
     title: t("paidInvoice"), subtitle: lines.map(l => ltr(l.receipt)).join("  "), stamp: stampFor(due, 1),
     blocks: [
-      { type: "pairs", items: [[t("student"), s.name], [t("father_name"), s.father_name], [t("student_no"), ltr(s.student_no)], [t("class_id"), x.classes[s.class_id]], [t("paid_on"), day(date)], [t("method"), t(method)], [t("receivedBy"), $("who").textContent]] },
+      { type: "pairs", items: [[t("student"), s.name], [t("father_name"), s.father_name], [t("student_no"), ltr(s.student_no)], [t("class_id"), x.classes[s.class_id]], [t("paid_on"), day(date)], [t("method"), t(method)], ...(account ? [[t("accountShort"), account]] : []), [t("receivedBy"), $("who").textContent]] },
       { type: "table", columns: [[t("invoice"), 1.6], [t("description"), 2.6], [t("amount"), 1.4], [t("received"), 1.4], [t("balance"), 1.4]],
         rows: lines.map(l => [ltr(l.invoice.invoice_no), feeTitle(l.invoice) + " — " + monthName(l.invoice.month), money(l.invoice.amount), money(l.now), money(l.due)]) },
       { type: "totals", items: [[t("received"), money(sum(l => l.now))], [t("balance"), money(due)]] },
@@ -586,7 +587,7 @@ function paidDoc(s, x, lines, date, method) {
 
 // Pays the oldest invoices first, saves all receipts together and downloads the stamped copy.
 let lastPaid = null;
-async function payFees(s, x, invoices, { amount, paid_on, method }) {
+async function payFees(s, x, invoices, { amount, paid_on, method, account }) {
   let left = Math.round(amount * 100);
   const lines = [];
   for (const invoice of [...invoices].sort((a, b) => a.month.localeCompare(b.month) || a.id - b.id)) {
@@ -595,10 +596,10 @@ async function payFees(s, x, invoices, { amount, paid_on, method }) {
     lines.push({ invoice, now: now / 100, due: (owed - now) / 100 });
   }
   const paying = lines.filter(l => l.now > 0);
-  const { data, error } = await client.from("fee_payments").insert(paying.map(l => ({ invoice_id: l.invoice.id, amount: l.now, paid_on, method }))).select();
+  const { data, error } = await client.from("fee_payments").insert(paying.map(l => ({ invoice_id: l.invoice.id, amount: l.now, paid_on, method, ...(account ? { account } : {}) }))).select();
   if (error) return { error };
   for (const l of paying) l.receipt = (data.find(p => p.invoice_id === l.invoice.id) || {}).receipt_no || "";
-  const doc = () => paidDoc(s, x, paying.map(l => ({ ...l })), paid_on, method);
+  const doc = () => paidDoc(s, x, paying.map(l => ({ ...l })), paid_on, method, account);
   // Months this payment did not reach are still owed, so they are part of the balance.
   const rest = lines.filter(l => !l.now);
   const full = () => {
@@ -657,10 +658,11 @@ async function collectView(box, x, students) {
     return;
   }
   const form = h("div");
-  formView(form, [["details", [["amount", "number", true], ["paid_on", "date", true], ["method", "select", true, ["cash", "bank", "online"].map(m => [m, t(m)])]]]],
+  formView(form, [["details", [["amount", "number", true], ["paid_on", "date", true], ["method", "select", true, ["cash", "bank", "online"].map(m => [m, t(m)])], ["account", "text"]]]],
     { amount: total(due), paid_on: today(), method: "cash" },
     async values => {
       if (!(values.amount > 0) || values.amount > total(due)) return { message: "balance" };
+      if (values.method !== "cash" && !values.account) return { message: "accountNeeded" };
       return (await payFees(s, x, due, values)).error;
     }, () => go("fees", { collect: true, cls: view.cls, month: view.month, pupil: view.pupil, done: true }));
   form.querySelector(".actions .outline").onclick = () => go("fees", { collect: true, cls: view.cls, month: view.month });

@@ -99,15 +99,35 @@ const SOURCES = ["fees","donation","zakat","sadaqah","fitrah","other"];
 const fundLabel = f => f === "fees" ? t("fees") : t("fund_" + f);
 const total = list => Math.round(list.reduce((n, r) => n + Number(r.amount), 0) * 100) / 100;
 
+// The paper for one expense: who was paid, how much, from which fund and account.
+function voucherDoc(e) {
+  return {
+    title: t("voucher"), subtitle: ltr("EXP-" + e.id) + "  •  " + day(e.spent_on),
+    stamp: e.cancelled ? { text: t("stampCancelled"), color: CONFIG.colors.brand } : undefined,
+    blocks: [
+      { type: "pairs", items: [[t("paid_to"), e.paid_to], [t("category"), t("cat_" + e.category)], [t("fund"), fundLabel(e.fund)], [t("method"), t(e.method)],
+        ...(e.account ? [[t("accountShort"), e.account]] : []), ...(e.note ? [[t("note"), e.note]] : []), [t("enteredBy"), nameOf(e.created_by)]] },
+      { type: "totals", items: [[t("amount"), money(e.amount)]] },
+      { type: "sign", labels: [t("enteredBy"), t("receiverSign")] }
+    ]
+  };
+}
+
 async function expensesView(box) {
   const [all, payments, gifts] = await Promise.all([rows("expenses", "id", false), rows("fee_payments", "id"), rows("donations", "id"), loadStaff()]);
   const back = () => go("expenses", { month: view.month });
   if (view.add && canMoney()) {
-    return formView(box, [["details", [["amount","number",true],["category","select",true,CATEGORIES.map(c => [c, t("cat_" + c)])],["fund","select",true,SOURCES.map(f => [f, fundLabel(f)])],["paid_to","text"],["note","text"],["method","select",true,["cash","cheque","bank","online"].map(m => [m, t(m)])],["spent_on","date",true]]]],
+    return formView(box, [["details", [["amount","number",true],["category","select",true,CATEGORIES.map(c => [c, t("cat_" + c)])],["fund","select",true,SOURCES.map(f => [f, fundLabel(f)])],["paid_to","text",true],["note","text"],["method","select",true,["cash","cheque","bank","online"].map(m => [m, t(m)])],["account","text"],["spent_on","date",true]]]],
       { fund: "fees", method: "cash", spent_on: today() },
       async values => {
         if (!(values.amount > 0)) return { message: "amount" };
-        return (await client.from("expenses").insert(values)).error;
+        if (!values.paid_to) return { message: "paidToNeeded" };
+        if (values.method !== "cash" && !values.account) return { message: "accountNeeded" };
+        if (!values.account) delete values.account;
+        const { data, error } = await client.from("expenses").insert(values).select();
+        if (error) return error;
+        await loadStaff();
+        await downloadPdf("voucher " + data[0].id, voucherDoc(data[0]));
       }, back);
   }
   if (view.cancel && role === "head") {
@@ -132,7 +152,7 @@ async function expensesView(box) {
     title: t("expenseReport"), subtitle: periodName, landscape: true,
     blocks: [
       { type: "table", columns: [[t("date"), 1.2], [t("category"), 1.3], [t("paid_to"), 1.8], [t("note"), 2.4], [t("fund"), 1.1], [t("amount"), 1.3]],
-        rows: [...shown].reverse().map(e => [day(e.spent_on), t("cat_" + e.category), e.paid_to, e.note + (e.cancelled ? " (" + t("stampCancelled") + ")" : ""), fundLabel(e.fund), money(e.amount)]) },
+        rows: [...shown].reverse().map(e => [day(e.spent_on), t("cat_" + e.category), e.paid_to, [e.account, e.note].filter(Boolean).join(" — ") + (e.cancelled ? " (" + t("stampCancelled") + ")" : ""), fundLabel(e.fund), money(e.amount)]) },
       { type: "totals", items: [[t("incomeFees"), money(feesIn)], [t("incomeDonations"), money(giftsIn)], [t("totalSpent"), money(total(valid))], [t("net"), money(feesIn + giftsIn - total(valid))]] },
       { type: "table", title: t("fundBalances"), columns: [[t("fund"), 2], [t("received"), 1.5], [t("totalSpent"), 1.5], [t("balance"), 1.5]],
         rows: funds.map(r => [fundLabel(r.f), money(r.got), money(r.out), money(r.left)]) }
@@ -148,8 +168,9 @@ async function expensesView(box) {
   box.append(card(t("fundBalances"), funds.length ? funds.map(r => line(fundLabel(r.f), money(r.left), r.left < 0)) : emptyState("fees", t("empty")), h("small", { textContent: t("fundNote") })));
   box.append(card(t("expenses"), shown.length ? shown.map(e => h("div", { className: "donation" },
     h("div", { className: "line" }, h("b", { textContent: t("cat_" + e.category) + (e.paid_to ? " — " + e.paid_to : ""), dir: "auto" }), h("b", { textContent: money(e.amount) })),
-    h("small", { textContent: [day(e.spent_on), fundLabel(e.fund), e.note, nameOf(e.created_by)].filter(Boolean).join(" · ") }),
+    h("small", { textContent: [day(e.spent_on), fundLabel(e.fund), e.account, e.note, nameOf(e.created_by)].filter(Boolean).join(" · ") }),
     e.cancelled ? h("p", { className: "error", textContent: t("stampCancelled") + ": " + e.cancel_reason }) : null,
-    role === "head" && !guest && !e.cancelled ? h("div", { className: "toolbar" }, btn(t("cancelExpense"), "danger", () => go("expenses", { cancel: e.id, month, edit: true }))) : null))
+    h("div", { className: "toolbar" }, pdfButton("voucherPdf", "voucher " + e.id, () => voucherDoc(e)),
+      role === "head" && !guest && !e.cancelled ? btn(t("cancelExpense"), "danger", () => go("expenses", { cancel: e.id, month, edit: true })) : null)))
     : emptyState("fees", t("empty"))));
 }

@@ -62,7 +62,7 @@ async function drawReceipt(d) {
   field(t("receivedFrom"), d.donor_name, 0, inner, 380);
   field(t("sumOf"), amountWords(d.amount, ur), 0, inner, 465);
   field(t("onAccountOf"), fundName(d), 0, inner, 550);
-  field(t("payBy"), t(d.method) + (d.ref_no ? " — " + ltr(d.ref_no) : ""), 0, inner, 635);
+  field(t("payBy"), [t(d.method), d.account, d.ref_no && ltr(d.ref_no)].filter(Boolean).join(" — "), 0, inner, 635);
 
   // Amount box on the reading side, signature line on the other.
   c.strokeStyle = CONFIG.colors.navy; c.lineWidth = 4; c.strokeRect(at(0, 470), 700, 470, 100);
@@ -95,7 +95,7 @@ async function drawReceipt(d) {
   write("سورۃ البقرۃ 2:261", W / 2, y + 4, 20, { color: CONFIG.colors.brand, font: urdu, align: "center", rtl: true });
 
   // Sample data must never pass for a real record.
-  if (guest) { c.save(); c.translate(W / 2, H / 2); c.rotate(-0.5); write("نمونہ SAMPLE", 0, 0, 150, { bold: true, color: "#b4423c2e", align: "center" }); c.restore(); }
+  if (guest || practiceDirty()) { c.save(); c.translate(W / 2, H / 2); c.rotate(-0.5); write(guest ? "نمونہ SAMPLE" : t("practiceTag"), 0, 0, 150, { bold: true, color: "#b4423c2e", align: "center" }); c.restore(); }
   return canvas;
 }
 
@@ -112,10 +112,12 @@ async function donationsView(box) {
   const all = await rows("donations", "receipt_no", false);
   const back = () => go("donations", { month: view.month });
   if (view.add && canMoney()) {
-    return formView(box, [["details", [["donor_name","text",true],["donor_phone","tel"],["amount","number",true],["fund","select",true,FUNDS.map(f => [f, t("fund_" + f)])],["purpose","text"],["method","select",true,["cash","cheque","draft","bank","online"].map(m => [m, t(m)])],["ref_no","text"],["received_on","date",true]]]],
+    return formView(box, [["details", [["donor_name","text",true],["donor_phone","tel"],["amount","number",true],["fund","select",true,FUNDS.map(f => [f, t("fund_" + f)])],["purpose","text"],["method","select",true,["cash","cheque","draft","bank","online"].map(m => [m, t(m)])],["account","text"],["ref_no","text"],["received_on","date",true]]]],
       { fund: "donation", method: "cash", received_on: today() },
       async values => {
         if (!(values.amount > 0)) return { message: "amount" };
+        if (values.method !== "cash" && !values.account) return { message: "accountNeeded" };
+        if (!values.account) delete values.account;
         const { data, error } = await client.from("donations").insert(values).select();
         if (error) return error;
         view.saved = data[0].id;
