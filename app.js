@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.21.1";
+const APP_VERSION = "2.22.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -270,7 +270,8 @@ const VIEWS = {
     const [x, students] = await Promise.all([lookups(), studentRows()]);
     const active = list => list.filter(r => r.active !== false).length;
     box.append(h("div", { className: "banner" }, h("h2", { textContent: t("salam") + (lang === "ur" ? "، " : ", ") + $("who").textContent }),
-      h("p", { textContent: t(role) + "  •  " + new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) })));
+      h("p", { textContent: t(role) + "  •  " + new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) }),
+      guest ? null : h("p", {}, h("bdi", { textContent: user.email }))));
     if (role === "teacher") {
       const mine = x.links.filter(a => guest ? true : a.teacher_email === user.email.toLowerCase());
       box.append(await statCards([
@@ -461,7 +462,7 @@ const VIEWS = {
       return b;
     }));
     box.append(h("div", { className: "panels" },
-      card(t("settings"), line(t("institution"), h("bdi", { textContent: SCHOOL[lang].name })), line(t("address"), h("bdi", { textContent: SCHOOL[lang].address, dir: "auto" })), line(t("language"), seg), line(t("viewMode"), modes), line(t("currency"), h("bdi", { textContent: "PKR" })),
+      card(t("settings"), guest ? null : line(t("email"), h("bdi", { textContent: user.email })), line(t("institution"), h("bdi", { textContent: SCHOOL[lang].name })), line(t("address"), h("bdi", { textContent: SCHOOL[lang].address, dir: "auto" })), line(t("language"), seg), line(t("viewMode"), modes), line(t("currency"), h("bdi", { textContent: "PKR" })),
         btn(t("shareApp"), "primary", shareApp), btn(t("logout"), "outline", logout)),
       card(t("updateCenter"), h("div", { className: "state" }, icon("refresh"), h("b", { textContent: t("version") + " " + APP_VERSION }),
         btn(t("checkUpdate"), "primary", async () => { if (await isCurrent()) toast(t("upToDate")); })))));
@@ -715,6 +716,8 @@ function render() {
   $("meAvatar").textContent = Array.from($("who").textContent)[0] || "";
   $("sideName").textContent = $("who").textContent;
   $("sideRole").textContent = $("role").textContent;
+  // The Google account this person signed in with.
+  $("sideEmail").textContent = guest || !user ? "" : user.email;
   $("topSearch").placeholder = t("searchTop");
   $("topSearch").setAttribute("aria-label", t("searchTop"));
   $("layoutBtn").textContent = t(isApp() ? "toDesktop" : "toApp");
