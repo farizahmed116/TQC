@@ -1,0 +1,56 @@
+/* "Cream glass" look, TQC only (config.js adds the class). Screen only: PDFs and Darul Furqan are unchanged. */
+html.cream{--navy:#1f1c1a;--accent:#ffc98f;--bg:#f6f2ed;--gray:#ebe3da;--ink:#1f1c1a;--muted:#6d645c;--shadow:0 8px 20px #6b564321,inset 0 -3px 8px #efe7de;--dark:linear-gradient(#3a3633,#171514);--glass:#ffffffc2;background:var(--bg)}
+html.cream body,html.cream body.in,html.cream body:not(.in),html.cream.app body:not(.in){background:radial-gradient(circle at 0 58%,#b9d6f5aa 0,transparent 42%),radial-gradient(circle at 100% 72%,#ffc98faa 0,transparent 40%),var(--bg) fixed;min-height:100vh}
+
+/* Sign-in */
+html.cream header,html.cream.app header{background:none;color:var(--ink)}
+html.cream header .logo{border-radius:44px;box-shadow:0 14px 34px #6b564330,inset 0 -4px 10px #efe7de}
+html.cream header p{color:var(--muted)}
+html.cream .box{background:var(--glass);border:1.5px solid #fff;border-radius:30px;box-shadow:0 18px 44px #6b56432b}
+
+/* Buttons and fields */
+html.cream button{border-radius:999px}
+html.cream button.primary,html.cream button.navy{background:var(--dark);color:#fff;box-shadow:0 8px 18px #00000033,inset 0 2px 3px #ffffff40}
+html.cream button.outline,html.cream .chip,html.cream .mark{background:#fff;border-color:#fff;box-shadow:0 5px 14px #6b564326}
+html.cream button.danger{background:#fff}
+html.cream .chip[aria-pressed=true]{background:var(--dark);border-color:#1f1c1a;color:#fff}
+html.cream .mark.present[aria-pressed=true]{background:var(--emerald);border-color:var(--emerald)}
+html.cream .mark.absent[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+html.cream .mark.late[aria-pressed=true]{background:var(--gold);border-color:var(--gold)}
+html.cream input:not(.switch),html.cream select,html.cream textarea{border-radius:18px;border-color:#fff;background-color:#fff;box-shadow:0 4px 12px #6b56431f}
+html.cream .lang{background:var(--glass);border-color:#fff;border-radius:999px;box-shadow:0 5px 14px #6b564322}
+html.cream[lang] .lang button{border-radius:999px;color:var(--ink);box-shadow:none}
+html.cream[lang] .lang button[aria-pressed=true],html.cream[lang] .top .lang button[aria-pressed=true]{background:var(--dark);color:#fff}
+html.cream :focus-visible{outline-color:#1f1c1a}
+html.cream .fee,html.cream .who{border-radius:0}
+
+/* Cards */
+html.cream .panel,html.cream button.stat,html.cream .stat{background:var(--glass);border:1.5px solid #fff;border-radius:26px;box-shadow:var(--shadow)}
+html.cream .panel .stat{box-shadow:0 4px 12px #6b56431a}
+html.cream .stat i,html.cream .act i,html.cream .av{background:#fff;color:var(--ink);border-radius:50%;box-shadow:0 5px 12px #6b56432b}
+html.cream .stat.present i{color:var(--emerald)}
+html.cream .stat.absent i{color:var(--red)}
+html.cream .banner{background:var(--dark);border:0;border-radius:28px;box-shadow:0 14px 28px #00000030}
+html.cream .chart i,html.cream .chart div:last-child i{background:linear-gradient(#f3a75c,#242120);border-radius:12px 12px 4px 4px}
+html.cream th{background:#ffffff80}
+html.cream tr.open:hover td{background:#ffffff80}
+html.cream dialog,html.cream .toast{border-radius:26px}
+
+/* Menu, top bar, tabs */
+html.cream #side{background:#f9f6f2;color:var(--ink);box-shadow:0 0 30px #6b564326}
+html.cream .navItem,html.cream .sideMe{color:var(--ink)}
+html.cream .sideMe small{color:var(--muted)}
+html.cream .navItem.on{background:var(--dark);color:#fff}
+html.cream #layoutBtn{border-top-color:#1f1c1a1f}
+html.cream .top,html.cream.app .top{background:#f6f2edf2;color:var(--ink);border:0}
+html.cream.app #menuBtn{color:var(--ink);background:#fff;box-shadow:0 5px 14px #6b564326}
+html.cream.app #tabs{left:10px;right:10px;bottom:max(8px,env(safe-area-inset-bottom));padding:6px;background:#fffffff2;border:1.5px solid #fff;border-radius:30px;box-shadow:0 10px 28px #6b564338}
+html.cream.app .tab{border-radius:22px}
+html.cream.app .tab.on{background:var(--dark);color:#fff}
+html.cream.app #view{padding-bottom:112px}
+html.cream.app .fab{bottom:104px;background:var(--dark);border-radius:50%}
+html.cream.app .toast{bottom:104px}
+html.cream.app tr{background:var(--glass);border:1.5px solid #fff;border-radius:22px;box-shadow:var(--shadow)}
+html.cream.app .panel tr{box-shadow:0 4px 12px #6b56431a}
+html.cream.app[lang] .top .lang button{color:var(--ink)}
+html.cream.app[lang] .top .lang button[aria-pressed=true]{background:var(--dark);color:#fff}

@@ -12,3 +12,6 @@ const CONFIG = {
   url: "https://mneswbtwbeksvvelasfv.supabase.co",
   key: "sb_publishable_wtlkGOGp_4Cb0kDhU7o9yw_4wrI0Ab5"
 };
+// TQC wears the "cream glass" look (cream.css).
+document.documentElement.classList.add("cream");
+document.querySelector("meta[name=theme-color]").content = "#f6f2ed";
