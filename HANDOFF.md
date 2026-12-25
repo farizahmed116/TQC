@@ -1,9 +1,9 @@
 # TQC School App — رہنما فائل / Developer guide
 
 ## مالک کے لیے (اردو)
-- ایپ: https://farizahmed116.github.io/TQC/
-- APK: https://github.com/farizahmed116/TQC/releases/latest/download/TQC.apk
-- دوبارہ کام کروانا ہو: GitHub کو Claude (یا کسی ڈیولپر) سے جوڑیں اور کہیں: «farizahmed116/TQC کی HANDOFF.md پڑھیں»۔
+- ایپ: https://aqedu.github.io/TQC/
+- APK: https://github.com/aqedu/TQC/releases/latest/download/TQC.apk
+- دوبارہ کام کروانا ہو: GitHub کو Claude (یا کسی ڈیولپر) سے جوڑیں اور کہیں: «aqedu/TQC کی HANDOFF.md پڑھیں»۔
 - پاس ورڈ، خفیہ کیز اور طلبہ کا ڈیٹا کبھی اس ریپو میں نہ لکھیں۔ یہ ریپو سب کے لیے کھلا ہے۔
 - ہر مہینے ایپ کی ترتیبات سے Excel اور مکمل بیک اپ ڈاؤن لوڈ کر کے محفوظ رکھیں۔
 

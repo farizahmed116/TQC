@@ -4,8 +4,8 @@ android {
     compileSdk 34
     flavorDimensions "school"
     productFlavors {
-        tqc { dimension "school"; manifestPlaceholders = [startUrl: "https://farizahmed116.github.io/TQC/"] }
-        furqan { dimension "school"; applicationId "io.github.farizahmed116.furqan"; manifestPlaceholders = [startUrl: "https://farizahmed116.github.io/TQC/furqan/"] }
+        tqc { dimension "school"; manifestPlaceholders = [startUrl: "https://aqedu.github.io/TQC/"] }
+        furqan { dimension "school"; applicationId "io.github.farizahmed116.furqan"; manifestPlaceholders = [startUrl: "https://aqedu.github.io/TQC/furqan/"] }
     }
     defaultConfig {
         applicationId "io.github.farizahmed116.tqc"

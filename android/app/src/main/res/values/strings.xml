@@ -1,4 +1,4 @@
 <resources>
   <string name="app_name">TQC</string>
-  <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://farizahmed116.github.io\"}}]</string>
+  <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://aqedu.github.io\"}}]</string>
 </resources>
