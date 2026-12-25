@@ -27,7 +27,7 @@ function waButton(s, message) {
     href: "https://wa.me/" + waNumber(s.guardian_phone) + "?text=" + encodeURIComponent((practiceDirty() ? t("practiceTag") + "\n" : "") + message) });
 }
 // Boy or girl is recorded on the student, so it works for separate and mixed classes alike.
-Object.assign(TEXT.ur, { everyone: "سب", boys: "لڑکے", girls: "لڑکیاں", sonOf: "ولد", daughterOf: "بنت", waAboutBoy: "آپ کے بیٹے کے بارے میں", waAboutGirl: "آپ کی بیٹی کے بارے میں", noGender: "ان طلبہ میں لڑکا / لڑکی نہیں لکھا:" });
+Object.assign(TEXT.ur, { everyone: "سب", boys: "طلبہ", girls: "طالبات", sonOf: "ولد", daughterOf: "بنت", waAboutBoy: "آپ کے بیٹے کے بارے میں", waAboutGirl: "آپ کی بیٹی کے بارے میں", noGender: "ان طلبہ میں طالب / طالبہ نہیں لکھا:" });
 Object.assign(TEXT.en, { everyone: "All", boys: "Boys", girls: "Girls", sonOf: "Son of", daughterOf: "Daughter of", waAboutBoy: "About your son", waAboutGirl: "About your daughter", noGender: "Students without boy / girl:" });
 const byWord = (s, boy, girl, unset) => t(s.gender === "f" ? girl : s.gender === "m" ? boy : unset);
 const genderName = s => s.gender ? byWord(s, "boy", "girl") : "";
