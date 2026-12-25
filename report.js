@@ -139,7 +139,7 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, or
       heading(b.title);
       const sum = b.columns.reduce((n, col) => n + col[1], 0);
       const widths = b.columns.map(col => col[1] / sum * inner);
-      const size = 18, pad = 8;
+      const n = b.columns.length, size = n > 11 ? 13 : n > 7 ? 15 : 18, pad = n > 7 ? 4 : 8;
       const row = (cells, head, shade) => {
         const lines = cells.map((v, i) => wrap(v === 0 ? "0" : v || "—", widths[i] - 2 * pad, size, head));
         const h = Math.max(...lines.map(l => l.length)) * lineH(size) + 12;

@@ -220,7 +220,7 @@ async function feesView(box) {
   const sum = (list, f) => list.reduce((n, i) => n + Number(f(i)), 0);
   const scope = (view.cls ? x.classes[view.cls] : t("allClasses")) + "  •  " + monthName(month);
   const report = (label, name, list) => pdfButton(label, name + " " + month, () => ({
-    title: t(label), subtitle: scope, landscape: true,
+    title: t(label), subtitle: scope,
     blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 2], [t("class_id"), 1.2], ...(seesPhones() ? [[t("guardian_phone"), 1.7]] : []), [t("invoice"), 1.3], [t("amount"), 1.3], [t("paid"), 1.3], [t("balance"), 1.3]],
       rows: list.map(i => { const s = byStudent[i.student_id]; return [ltr(s.student_no), s.name, x.classes[s.class_id], ...(seesPhones() ? [s.guardian_phone && ltr(s.guardian_phone)] : []), ltr(i.invoice_no), money(i.amount), money(i.paid), money(balance(i))]; }) },
       { type: "totals", items: [[t("amount"), money(sum(list, i => i.amount))], [t("paid"), money(sum(list, i => i.paid))], [t("balance"), money(sum(list, balance))]] }]
@@ -529,7 +529,7 @@ async function resultsView(box) {
   const mark = m => m ? Number(m.obtained) + "/" + Number(m.total) : "—";
   const subtitle = className + "  •  " + examName;
   const sheet = () => ({
-    title: t("classResult"), subtitle, landscape: true,
+    title: t("classResult"), subtitle,
     blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 2.2], ...subjects.map(j => [j.name, 1]), [t("totalGot"), 1.2], ["%", .8], ...(grades ? [[t("grade"), .8]] : []), ...(own ? [] : [[t("position"), .9]]), [t("result"), 1]],
       rows: list.map(r => [ltr(r.s.student_no), r.s.name, ...r.got.map(m => ltr(mark(m))), ltr(r.obtained + "/" + r.total), ltr(r.percent + "%"), ...(grades ? [ltr(grade(r))] : []), ...(own ? [] : [r.position]), verdict(r)]) },
       { type: "sign", labels: [t("teacher"), t("head")] }]

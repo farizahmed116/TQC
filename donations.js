@@ -159,7 +159,7 @@ async function donationsView(box) {
   const valid = shown.filter(d => !d.cancelled), sum = list => list.reduce((n, d) => n + Number(d.amount), 0);
   const period = month ? monthName(month) : t("allTime");
   const report = () => ({
-    title: t("donationReport"), subtitle: period + (fund ? " — " + t("fund_" + fund) : ""), landscape: true,
+    title: t("donationReport"), subtitle: period + (fund ? " — " + t("fund_" + fund) : ""),
     blocks: [
       { type: "table", columns: [[t("receiptNo"), .8], [t("date"), 1.3], [t("donor_name"), 2.4], [t("fund"), 1.6], [t("method"), 1.1], ...(CONFIG.challan ? [[t("receivedBy"), 1.8]] : []), [t("amount"), 1.5]],
         rows: [...shown].reverse().map(d => [ltr(String(d.receipt_no)), day(d.received_on), d.donor_name, fundName(d) + (d.cancelled ? " (" + t("stampCancelled") + ")" : ""), t(d.method), ...(CONFIG.challan ? [nameOf(d.received_by)] : []), money(d.amount)]) },

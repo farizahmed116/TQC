@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.22.0";
+const APP_VERSION = "2.23.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -335,7 +335,7 @@ const VIEWS = {
     let found = [];
     box.append(h("div", { className: "toolbar" },
       pdfButton("downloadList", () => "students " + (x.classes[view.cls] || ""), () => ({
-        title: t("students"), subtitle: (x.classes[view.cls] || t("allClasses")) + "  •  " + t("students") + ": " + found.length, landscape: true,
+        title: t("students"), subtitle: (x.classes[view.cls] || t("allClasses")) + "  •  " + t("students") + ": " + found.length,
         blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("name"), 1.8], [t("father_name"), 1.8], [t("class_id"), 1], [t("date_of_birth"), 1.3], [t("admission_date"), 1.3], [t("guardian_name"), 1.5], ...(seesPhones() ? [[t("guardian_phone"), 1.6]] : []), [t("address"), 2], [t("status"), .8]],
           rows: found.map(r => [ltr(r.student_no), r.name, r.father_name, x.classes[r.class_id], r.date_of_birth && day(r.date_of_birth), r.admission_date && day(r.admission_date), r.guardian_name, ...(seesPhones() ? [r.guardian_phone && ltr(r.guardian_phone)] : []), r.address, t(stateOf(r))]) }]
       })),

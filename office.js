@@ -149,7 +149,7 @@ async function expensesView(box) {
     return { f, got, out, left: Math.round((got - out) * 100) / 100 };
   }).filter(r => r.got || r.out);
   const report = () => ({
-    title: t("expenseReport"), subtitle: periodName, landscape: true,
+    title: t("expenseReport"), subtitle: periodName,
     blocks: [
       { type: "table", columns: [[t("date"), 1.2], [t("category"), 1.3], [t("paid_to"), 1.8], [t("note"), 2.4], [t("fund"), 1.1], [t("amount"), 1.3]],
         rows: [...shown].reverse().map(e => [day(e.spent_on), t("cat_" + e.category), e.paid_to, [e.account, e.note].filter(Boolean).join(" — ") + (e.cancelled ? " (" + t("stampCancelled") + ")" : ""), fundLabel(e.fund), money(e.amount)]) },
