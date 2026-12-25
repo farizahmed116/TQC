@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.20.0";
+const APP_VERSION = "2.21.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -89,6 +89,9 @@ async function loadStaff() {
 const locale = () => lang === "ur" ? "ur-PK-u-ca-gregory-nu-latn" : "en-GB";
 const day = v => v ? new Date(v).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" }) : "—";
 const canEdit = () => role === "head" && !guest;
+// Admitting students and correcting their details.
+const isOfficer = () => role === "admission_officer";
+const canAdmit = () => (role === "head" || isOfficer()) && !guest;
 
 function h(tag, props = {}, ...kids) {
   const el = Object.assign(document.createElement(tag), props);
@@ -263,7 +266,7 @@ const VIEWS = {
     // The accountant and head also need this month's fees; the head needs the latest activity.
     const later = p => p.then(v => ({ v }), e => ({ e }));
     const activity = role === "head" ? later(rows("activity_log", "id", false, {}, 5)) : null;
-    const bills = role !== "teacher" ? later(rows("fee_invoices", "id", true, { eq: { month: thisMonth() + "-01" } })) : null;
+    const bills = role !== "teacher" && !isOfficer() ? later(rows("fee_invoices", "id", true, { eq: { month: thisMonth() + "-01" } })) : null;
     const [x, students] = await Promise.all([lookups(), studentRows()]);
     const active = list => list.filter(r => r.active !== false).length;
     box.append(h("div", { className: "banner" }, h("h2", { textContent: t("salam") + (lang === "ur" ? "، " : ", ") + $("who").textContent }),
@@ -286,7 +289,7 @@ const VIEWS = {
     if (role === "head") cards.push(["subjects", t("totalSubjects"), active(x.subjectRows)], ["users", t("totalUsers"), active(x.users)]);
     const stats = await statCards(cards);
     // The accountant has no classes screen.
-    if (role === "accountant") stats.querySelector(".classes").onclick = () => go("students");
+    if (role === "accountant" || isOfficer()) stats.querySelector(".classes").onclick = () => go("students");
     box.append(stats);
     const reminder = backupReminder();
     if (reminder) box.append(reminder);
@@ -305,7 +308,7 @@ const VIEWS = {
       panels.append(card(t("recent"), recent.length ? recent.map(logRow) : emptyState("log", t("empty"))));
     }
     box.append(panels);
-    if (role !== "teacher") {
+    if (role !== "teacher" && !isOfficer()) {
       try {
         const month = thisMonth(), got = await bills;
         if (got.e) throw got.e;
@@ -335,8 +338,8 @@ const VIEWS = {
         blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("name"), 1.8], [t("father_name"), 1.8], [t("class_id"), 1], [t("date_of_birth"), 1.3], [t("admission_date"), 1.3], [t("guardian_name"), 1.5], ...(seesPhones() ? [[t("guardian_phone"), 1.6]] : []), [t("address"), 2], [t("status"), .8]],
           rows: found.map(r => [ltr(r.student_no), r.name, r.father_name, x.classes[r.class_id], r.date_of_birth && day(r.date_of_birth), r.admission_date && day(r.admission_date), r.guardian_name, ...(seesPhones() ? [r.guardian_phone && ltr(r.guardian_phone)] : []), r.address, t(stateOf(r))]) }]
       })),
-      canEdit() ? btn(t("addStudent"), "primary wide", add, "plus") : null),
-      canEdit() ? h("button", { type: "button", className: "fab", onclick: add, ariaLabel: t("addStudent") }, icon("plus")) : "");
+      canAdmit() ? btn(t("addStudent"), "primary wide", add, "plus") : null),
+      canAdmit() ? h("button", { type: "button", className: "fab", onclick: add, ariaLabel: t("addStudent") }, icon("plus")) : "");
     const fill = () => {
       const q = view.query.trim().toLowerCase();
       found = data.filter(r => [r.name, r.student_no, r.father_name].join(" ").toLowerCase().includes(q)
@@ -346,7 +349,7 @@ const VIEWS = {
       const pages = Math.max(1, Math.ceil(found.length / PER_PAGE));
       view.n = Math.min(view.n, pages);
       const from = (view.n - 1) * PER_PAGE, shown = found.slice(from, from + PER_PAGE);
-      if (!found.length) return list.replaceChildren(emptyState("students", t(data.length ? "noMatch" : "noStudents"), canEdit() && !data.length ? btn(t("addStudent"), "primary", add, "plus") : null));
+      if (!found.length) return list.replaceChildren(emptyState("students", t(data.length ? "noMatch" : "noStudents"), canAdmit() && !data.length ? btn(t("addStudent"), "primary", add, "plus") : null));
       list.replaceChildren(
         table([t("student"), t("student_no"), t("class_id"), ...(seesPhones() ? [t("guardian_phone")] : []), t("status")], shown.map(r => ({
           off: r.active === false, open: () => go("students", { id: r.id }),
@@ -506,7 +509,7 @@ async function studentProfile(box) {
   if (view.shahadah && canEdit()) return shahadahForm(box, r, x);
   const line = (label, value) => h("div", { className: "line" }, h("span", { textContent: label }), h("b", { textContent: value || "—", dir: "auto" }));
   const toolbar = h("div", { className: "toolbar" }, btn(t("back"), "outline", () => go("students")),
-    canEdit() ? btn(t("edit"), "primary", () => go("students", { edit: r })) : null,
+    canAdmit() ? btn(t("edit"), "primary", () => go("students", { edit: r })) : null,
     waButton(r, waMessage(r)),
     !canEdit() ? null : stateOf(r) === "active" ? btn(t("cancelAdmission"), "danger", () => go("students", { standing: r.id })) : btn(t("readmit"), "outline", () => readmit(r)));
   box.append(toolbar);
@@ -624,7 +627,7 @@ async function studentForm(box) {
     const { data, error } = await (saved.id === undefined ? q.insert(values) : q.update(values).eq("id", saved.id)).select();
     if (error) return error;
     saved = data[0];
-    if (role === "head") {
+    if (role === "head" || isOfficer()) {
       const unsaved = (await client.from("student_contacts").upsert([{ student_id: saved.id, guardian_phone }], { onConflict: "student_id" })).error;
       if (unsaved) return unsaved;
     }
@@ -675,7 +678,7 @@ async function userForm(box, teacher) {
   const links = x.links.filter(a => a.teacher_email === row.email);
   const start = { ...row, classIds: links.map(a => a.class_id), subjectIds: links.map(a => a.subject_id).filter(Boolean) };
   const fields = [["full_name","text",true],["email","email",true]];
-  if (!teacher) fields.push(["role","select",true, ["teacher","accountant","head"].map(r => [r, t(r)])]);
+  if (!teacher) fields.push(["role","select",true, ["teacher","accountant",...(CONFIG.v4 ? ["admission_officer"] : []),"head"].map(r => [r, t(r)])]);
   fields.push(["active","bool"]);
   if (teacher) fields.push(["classIds","chips",false, x.classRows.filter(c => c.active).map(c => [c.id, c.name])],
     ["subjectIds","chips",false, x.subjectRows.filter(s => s.active).map(s => [s.id, s.name + " — " + text(x.classes[s.class_id])])]);
@@ -684,7 +687,8 @@ async function userForm(box, teacher) {
     const { classIds, subjectIds, ...account } = values;
     if (teacher) account.role = "teacher";
     const failed = await write("allowed_users", "email", saved, account);
-    if (failed) return failed;
+    // The new role needs the database update (update_4.0.sql) first.
+    if (failed) return /role_check/.test(failed.message) ? { message: t("dbUpdate") } : failed;
     // If assigning fails, a second try must update the account instead of adding it again.
     saved = { ...saved, ...account };
     if (teacher) {

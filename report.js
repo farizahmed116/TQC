@@ -91,6 +91,38 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, or
   newPage();
   for (const b of blocks) {
     if (b.type === "break") { newPage(); continue; }
+    if (b.type === "who") {
+      [[t("name"), 0, inner * .55], [t("rollNo"), inner * .6, inner * .4]].forEach(([label, s, w]) => {
+        write(label + ":", s, w, y, 22); c.fillStyle = "#2b2c2e"; c.fillRect(left(s + 150, w - 150), y + lineH(22) - 8, w - 150, 2);
+      });
+      y += lineH(22) + 4;
+    }
+    if (b.type === "section") {
+      room(lineH(24) + 120);
+      c.fillStyle = "#f1ede8"; c.fillRect(M, y, inner, lineH(24) + 10);
+      write(b.text, 14, inner - 200, y + 5, 24, { bold: true });
+      write("(" + b.marks + ")", inner - 130, 116, y + 5, 22, { bold: true, align: "end" });
+      y += lineH(24) + 14;
+    }
+    if (b.type === "question") {
+      const lines = wrap(b.n + ".  " + b.text, inner - 130, 23);
+      const extra = b.kind === "qa" ? b.lines * 52 : b.kind === "mcq" ? Math.ceil(b.options.length / 2) * lineH(21) : b.kind === "tf" ? lineH(21) : 0;
+      room(lines.length * lineH(23) + extra + 10);
+      write("[" + b.marks + "]", inner - 90, 90, y, 21, { align: "end", color: "#5d6b7e" });
+      lines.forEach((l, i) => write(l, 0, inner - 130, y + i * lineH(23), 23));
+      y += lines.length * lineH(23);
+      if (b.kind === "mcq") {
+        b.options.forEach((o, i) => {
+          const s = 50 + (i % 2) * (inner / 2), top = y + Math.floor(i / 2) * lineH(21);
+          c.strokeStyle = "#2b2c2e"; c.lineWidth = 2; c.beginPath(); c.arc(left(s + 12, 0), top + lineH(21) / 2, 11, 0, 7); c.stroke();
+          write(o, s + 36, inner / 2 - 100, top, 21);
+        });
+        y += Math.ceil(b.options.length / 2) * lineH(21);
+      }
+      if (b.kind === "tf") { write(t("trueFalse"), 50, inner - 100, y, 21); y += lineH(21); }
+      if (b.kind === "qa") for (let i = 0; i < b.lines; i++) { y += 52; c.fillStyle = "#c9c4bd"; c.fillRect(left(30, inner - 30), y, inner - 30, 1.5); }
+      y -= 8;
+    }
     if (b.type === "pairs") {
       heading(b.title);
       for (const [label, value] of b.items) {

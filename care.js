@@ -2,7 +2,7 @@
 
 // Students with the parent's number attached. The database gives numbers to the Head Admin only,
 // and in TQC also to the accountant (read only).
-const seesPhones = () => role === "head" || (role === "accountant" && !!CONFIG.challan);
+const seesPhones = () => role === "head" || role === "admission_officer" || (role === "accountant" && !!CONFIG.challan);
 async function studentRows() {
   const head = seesPhones();
   // Until the database update has run there is no contacts table; the number is then still on the student.

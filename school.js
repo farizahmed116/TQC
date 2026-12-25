@@ -343,12 +343,13 @@ async function timesForm(box) {
 
 // Test marks: one row per student, subject, test name and date.
 async function marksView(box) {
-  if (role === "head") box.append(h("div", { className: "chips" }, [["enter", "enterMarks"], ["results", "classResult"]].map(([mode, label]) => {
+  const results = role === "head" || (CONFIG.v4 && role === "teacher");
+  if (results) box.append(h("div", { className: "chips" }, [["enter", "enterMarks"], ["results", "classResult"]].map(([mode, label]) => {
     const b = h("button", { type: "button", className: "chip", textContent: t(label), onclick: () => { view.mode = mode; draw(); } });
     b.setAttribute("aria-pressed", (view.mode || "enter") === mode);
     return b;
   })));
-  if (role === "head" && view.mode === "results") return resultsView(box);
+  if (results && view.mode === "results") return resultsView(box);
   const x = await lookups(), me = user ? user.email.toLowerCase() : "";
   // A teacher gives marks for their own subjects, or every subject of a class assigned as a whole.
   const allowed = x.subjectRows.filter(s => s.active && (role === "head" || x.links.some(a => a.teacher_email === me && a.class_id === s.class_id && (a.subject_id === s.id || !a.subject_id))));
@@ -488,6 +489,7 @@ async function promoteView(box) {
 // One exam for a whole class: every subject that has marks under the same test name.
 async function resultsView(box) {
   const x = await lookups(), classes = x.classRows.filter(c => c.active);
+  const own = role === "teacher", grades = !own && !!CONFIG.v4;
   if (!classes.length) return box.append(card(null, emptyState("classes", t("empty"))));
   if (!classes.some(c => String(c.id) === view.cls)) view.cls = String(classes[0].id);
   const classId = Number(view.cls), className = x.classes[classId];
@@ -504,7 +506,7 @@ async function resultsView(box) {
     chooser(view.cls, t("class_id"), classes.map(c => [String(c.id), c.name]), v => { view.cls = v; draw(); }),
     chooser(view.exam, t("test"), names, v => { view.exam = v; draw(); }),
     h("label", { className: "pick" }, h("small", { textContent: t("passPercent") }), passInput)),
-    h("p", { className: "hint", textContent: t("examHint") })));
+    h("p", { className: "hint", textContent: t(own ? "ownResultHint" : "examHint") })));
   if (!chosen.length) return box.append(card(null, emptyState("marks", t("empty"))));
   const subjects = x.subjectRows.filter(s => chosen.some(m => m.subject_id === s.id));
   const missing = x.subjectRows.filter(s => s.class_id === classId && s.active && !subjects.includes(s));
@@ -523,29 +525,31 @@ async function resultsView(box) {
   for (const r of list) r.position = r.passed ? String(1 + ranked.filter(p => p > r.percent).length) : "—";
   list.sort((p, q) => q.passed - p.passed || q.percent - p.percent);
   const verdict = r => t(!r.complete ? "incomplete" : r.passed ? "pass" : "fail");
+  const grade = r => !r.passed ? "—" : r.percent >= 80 ? "A+" : r.percent >= 70 ? "A" : r.percent >= 60 ? "B" : r.percent >= 50 ? "C" : "D";
   const mark = m => m ? Number(m.obtained) + "/" + Number(m.total) : "—";
   const subtitle = className + "  •  " + examName;
   const sheet = () => ({
     title: t("classResult"), subtitle, landscape: true,
-    blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 2.2], ...subjects.map(j => [j.name, 1]), [t("totalGot"), 1.2], ["%", .8], [t("position"), .9], [t("result"), 1]],
-      rows: list.map(r => [ltr(r.s.student_no), r.s.name, ...r.got.map(m => ltr(mark(m))), ltr(r.obtained + "/" + r.total), ltr(r.percent + "%"), r.position, verdict(r)]) },
+    blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 2.2], ...subjects.map(j => [j.name, 1]), [t("totalGot"), 1.2], ["%", .8], ...(grades ? [[t("grade"), .8]] : []), ...(own ? [] : [[t("position"), .9]]), [t("result"), 1]],
+      rows: list.map(r => [ltr(r.s.student_no), r.s.name, ...r.got.map(m => ltr(mark(m))), ltr(r.obtained + "/" + r.total), ltr(r.percent + "%"), ...(grades ? [ltr(grade(r))] : []), ...(own ? [] : [r.position]), verdict(r)]) },
       { type: "sign", labels: [t("teacher"), t("head")] }]
   });
-  const cards = () => ({
-    title: t("resultCard"), subtitle,
-    blocks: list.flatMap((r, i) => [...(i ? [{ type: "break" }] : []),
+  const cards = (only) => ({
+    title: t(grades ? "finalResult" : "resultCard"), subtitle,
+    blocks: (only ? [only] : list).flatMap((r, i) => [...(i ? [{ type: "break" }] : []),
       { type: "pairs", items: [[t("name"), r.s.name], [t("father_name"), r.s.father_name], [t("student_no"), ltr(r.s.student_no)], [t("class_id"), className], [t("test"), examName]] },
       { type: "table", columns: [[t("subject_id"), 3], [t("obtained"), 1.3], [t("total"), 1.3]],
         rows: subjects.map((j, k) => [j.name, r.got[k] ? String(Number(r.got[k].obtained)) : "—", r.got[k] ? String(Number(r.got[k].total)) : "—"]) },
-      { type: "totals", items: [[t("totalGot"), ltr(r.obtained + " / " + r.total)], ["%", ltr(r.percent + "%")], [t("position"), r.position], [t("result"), verdict(r)]] },
+      { type: "totals", items: [[t("totalGot"), ltr(r.obtained + " / " + r.total)], ["%", ltr(r.percent + "%")], ...(grades ? [[t("grade"), ltr(grade(r))]] : []), [t("position"), r.position], [t("result"), verdict(r)]] },
       { type: "sign", labels: [t("guardian"), t("head")] }])
   });
-  if (missing.length) box.append(h("p", { className: "hint", textContent: t("missingSubjects") + " " + missing.map(j => j.name).join("، ") }));
+  if (missing.length && !own) box.append(h("p", { className: "hint", textContent: t("missingSubjects") + " " + missing.map(j => j.name).join("، ") }));
   box.append(h("div", { className: "toolbar" }, pdfButton("sheetPdf", "result " + className + " " + examName, sheet, "primary"),
-    pdfButton("cardsPdf", "result cards " + className + " " + examName, cards)));
-  box.append(card(null, table([t("student"), t("totalGot"), "%", t("position"), t("result")], list.map(r => ({
-    cells: [h("b", { textContent: r.s.name }), h("bdi", { textContent: r.obtained + " / " + r.total }), h("bdi", { textContent: r.percent + "%" }), r.position,
-      badge(verdict(r), r.passed ? "ok" : r.complete ? "bad" : "gold")]
+    own ? null : pdfButton("cardsPdf", "result cards " + className + " " + examName, () => cards())));
+  box.append(card(null, table([t("student"), t("totalGot"), "%", ...(grades ? [t("grade")] : []), ...(own ? [] : [t("position")]), t("result"), ...(grades ? [""] : [])], list.map(r => ({
+    cells: [h("b", { textContent: r.s.name }), h("bdi", { textContent: r.obtained + " / " + r.total }), h("bdi", { textContent: r.percent + "%" }), ...(grades ? [h("bdi", { textContent: grade(r) })] : []), ...(own ? [] : [r.position]),
+      badge(verdict(r), r.passed ? "ok" : r.complete ? "bad" : "gold"),
+      ...(grades ? [pdfButton("finalResult", "final result " + r.s.student_no + " " + examName, () => cards(r))] : [])]
   })))));
 }
 

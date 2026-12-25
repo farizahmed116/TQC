@@ -31,6 +31,7 @@ function practiceDefaults(name, row, all) {
     fee_payments: { id, receipt_no: p, paid_on: date, received_by: by, created_at: now },
     donations: { id, receipt_no: next("receipt_no"), received_on: date, received_by: by, cancelled: false, cancel_reason: "", created_at: now },
     expenses: { id, spent_on: date, created_by: by, cancelled: false, cancel_reason: "", created_at: now },
+    exam_papers: { id, created_by: by, created_at: now },
     student_comments: { id, created_by: by, created_at: now, resolved: false, resolve_note: "" }
   }[name] || {};
   // Numbers the database assigns are never taken from the form.

@@ -2,6 +2,8 @@
 // Never put the secret / service_role key here: this repository is public.
 const CONFIG = {
   // Monthly challans: the day of the month fees are due, and the name printed on fee papers.
+  // Admission Officer role, test papers, final results (needs update_4.0.sql).
+  v4: true,
   challan: 10, receiptName: "TQC Institute", noVerse: true,
   code: "TQC", apk: "https://github.com/aqedu/TQC/releases/latest/download/TQC.apk",
   colors: { navy: "#333436", brand: "#c60000", accent: "#ff9b9b" },
