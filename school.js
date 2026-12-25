@@ -276,7 +276,7 @@ async function studentExtras(box, r, x, toolbar) {
   toolbar.append(pdfButton("recordPdf", "student " + r.student_no, () => ({
     title: t("recordPdf"), subtitle: ltr(r.student_no) + "  •  " + r.name,
     blocks: [
-      { type: "pairs", title: t("personal"), items: [[t("name"), r.name], [t("father_name"), r.father_name], [t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""]] },
+      { type: "pairs", title: t("personal"), items: [[t("name"), r.name], [t("gender"), genderName(r)], [t("father_name"), r.father_name], [t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""]] },
       { type: "pairs", title: t("enrolment"), items: [[t("student_no"), ltr(r.student_no)], [t("class_id"), x.classes[r.class_id]], [t("admission_date"), r.admission_date ? day(r.admission_date) : ""], [t("status"), t(stateOf(r))]] },
       { type: "pairs", title: t("guardian"), items: [[t("guardian_name"), r.guardian_name], ...(seesPhones() ? [[t("guardian_phone"), r.guardian_phone && ltr(r.guardian_phone)]] : []), [t("address"), r.address]] },
       ...(setup ? [{ type: "pairs", title: t("feeDetails"), items: [[t("admissionFee"), feeText(setup, r, "admission")], [t("monthlyFee"), feeText(setup, r, "tuition")]] }] : []),
@@ -510,7 +510,12 @@ async function resultsView(box) {
   if (!chosen.length) return box.append(card(null, emptyState("marks", t("empty"))));
   const subjects = x.subjectRows.filter(s => chosen.some(m => m.subject_id === s.id));
   const missing = x.subjectRows.filter(s => s.class_id === classId && s.active && !subjects.includes(s));
-  const students = (await studentRows()).filter(s => chosen.some(m => m.student_id === s.id));
+  const taking = (await studentRows()).filter(s => chosen.some(m => m.student_id === s.id));
+  const students = taking.filter(s => inGroup(s, view.gender));
+  box.append(genderChips(view.gender, v => { view.gender = v; draw(); }));
+  const unset = taking.filter(s => !s.gender).length;
+  if (view.gender && unset) box.append(h("p", { className: "hint", textContent: t("noGender") + " " + unset }));
+  if (!students.length) return box.append(card(null, emptyState("students", t("noStudents"))));
   const list = students.map(s => {
     // The newest mark counts if a test name was used twice in one subject.
     const got = subjects.map(j => chosen.filter(m => m.student_id === s.id && m.subject_id === j.id).pop());
@@ -527,7 +532,7 @@ async function resultsView(box) {
   const verdict = r => t(!r.complete ? "incomplete" : r.passed ? "pass" : "fail");
   const grade = r => !r.passed ? "—" : r.percent >= 80 ? "A+" : r.percent >= 70 ? "A" : r.percent >= 60 ? "B" : r.percent >= 50 ? "C" : "D";
   const mark = m => m ? Number(m.obtained) + "/" + Number(m.total) : "—";
-  const subtitle = className + "  •  " + examName;
+  const subtitle = [className, groupName(view.gender), examName].filter(Boolean).join("  •  ");
   const sheet = () => ({
     title: t("classResult"), subtitle,
     blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("student"), 2.2], ...subjects.map(j => [j.name, 1]), [t("totalGot"), 1.2], ["%", .8], ...(grades ? [[t("grade"), .8]] : []), ...(own ? [] : [[t("position"), .9]]), [t("result"), 1]],
@@ -544,7 +549,7 @@ async function resultsView(box) {
       { type: "sign", labels: [t("guardian"), t("head")] }])
   });
   if (missing.length && !own) box.append(h("p", { className: "hint", textContent: t("missingSubjects") + " " + missing.map(j => j.name).join("، ") }));
-  box.append(h("div", { className: "toolbar" }, pdfButton("sheetPdf", "result " + className + " " + examName, sheet, "primary"),
+  box.append(h("div", { className: "toolbar" }, pdfButton("sheetPdf", ["result", className, groupName(view.gender), examName].filter(Boolean).join(" "), sheet, "primary"),
     own ? null : pdfButton("cardsPdf", "result cards " + className + " " + examName, () => cards())));
   box.append(card(null, table([t("student"), t("totalGot"), "%", ...(grades ? [t("grade")] : []), ...(own ? [] : [t("position")]), t("result"), ...(grades ? [""] : [])], list.map(r => ({
     cells: [h("b", { textContent: r.s.name }), h("bdi", { textContent: r.obtained + " / " + r.total }), h("bdi", { textContent: r.percent + "%" }), ...(grades ? [h("bdi", { textContent: grade(r) })] : []), ...(own ? [] : [r.position]),

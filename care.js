@@ -26,7 +26,20 @@ function waButton(s, message) {
   return h("a", { className: "wa", target: "_blank", rel: "noopener", textContent: t("whatsapp"),
     href: "https://wa.me/" + waNumber(s.guardian_phone) + "?text=" + encodeURIComponent((practiceDirty() ? t("practiceTag") + "\n" : "") + message) });
 }
-const waMessage = (s, note) => [t("waHello"), t("waAbout") + " " + s.name + ":", note || "", SCHOOL[lang].name].filter(Boolean).join("\n");
+// Boy or girl is recorded on the student, so it works for separate and mixed classes alike.
+Object.assign(TEXT.ur, { everyone: "سب", boys: "لڑکے", girls: "لڑکیاں", sonOf: "ولد", daughterOf: "بنت", waAboutBoy: "آپ کے بیٹے کے بارے میں", waAboutGirl: "آپ کی بیٹی کے بارے میں", noGender: "ان طلبہ میں لڑکا / لڑکی نہیں لکھا:" });
+Object.assign(TEXT.en, { everyone: "All", boys: "Boys", girls: "Girls", sonOf: "Son of", daughterOf: "Daughter of", waAboutBoy: "About your son", waAboutGirl: "About your daughter", noGender: "Students without boy / girl:" });
+const byWord = (s, boy, girl, unset) => t(s.gender === "f" ? girl : s.gender === "m" ? boy : unset);
+const genderName = s => s.gender ? byWord(s, "boy", "girl") : "";
+const parentLabel = s => byWord(s, "sonOf", "daughterOf", "father_name");
+const inGroup = (s, group) => !group || s.gender === group;
+const groupName = group => group ? t(group === "f" ? "girls" : "boys") : "";
+const genderChips = (current, pick) => h("div", { className: "chips genderChips" }, [["", "everyone"], ["m", "boys"], ["f", "girls"]].map(([value, label]) => {
+  const b = h("button", { type: "button", className: "chip", textContent: t(label), onclick: () => pick(value) });
+  b.setAttribute("aria-pressed", (current || "") === value);
+  return b;
+}));
+const waMessage = (s, note) => [t("waHello"), byWord(s, "waAboutBoy", "waAboutGirl", "waAbout") + " " + s.name + ":", note || "", SCHOOL[lang].name].filter(Boolean).join("\n");
 
 // One comment, with what each role may do with it.
 function commentItem(c, s, x) {

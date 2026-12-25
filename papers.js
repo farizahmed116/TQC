@@ -75,7 +75,7 @@ async function admissionPage(r, x, setup) {
   };
   const rows_ = list => { for (const [label, value] of list) { cell(M, y, inner, label, value, 300); y += 56; } y += 22; };
   section(t("personal"));
-  rows_([[t("name"), r.name], [t("father_name"), r.father_name], [t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""], [t("address"), r.address]]);
+  rows_([[t("name"), r.name], [t("gender"), genderName(r)], [t("father_name"), r.father_name], [t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""], [t("address"), r.address]]);
   section(t("guardian"));
   rows_([[t("guardian_name"), r.guardian_name], ...(seesPhones() ? [[t("guardian_phone"), r.guardian_phone && ltr(r.guardian_phone)]] : [])]);
   if (setup) {
@@ -125,7 +125,7 @@ async function certificatePage(r, d) {
   text(t("certGiven"), 150, W - 300, 505, 26, { color: "#5d6b7e", align: "center" });
   text(r.name, 250, W - 500, 590, 58, { bold: true, color: navy, align: "center" });
   c.fillStyle = "#c9b98c"; c.fillRect(W / 2 - 380, 640, 760, 2);
-  text([r.father_name && t("father_name") + ": " + r.father_name, t("student_no") + ": " + ltr(r.student_no)].filter(Boolean).join("    •    "), 150, W - 300, 678, 24, { color: "#4a4c50", align: "center" });
+  text([r.father_name && parentLabel(r) + (r.gender ? " " : ": ") + r.father_name, t("student_no") + ": " + ltr(r.student_no)].filter(Boolean).join("    •    "), 150, W - 300, 678, 24, { color: "#4a4c50", align: "center" });
   text(t("certDid"), 150, W - 300, 735, 27, { align: "center" });
   text("« " + d.course_name + " »", 200, W - 400, 798, 38, { bold: true, color: brand, align: "center" });
   const period = [d.from_date && day(d.from_date), d.to_date && day(d.to_date)].filter(Boolean).join(" " + t("to") + " ");

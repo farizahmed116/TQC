@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.23.0";
+const APP_VERSION = "2.24.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -292,6 +292,9 @@ const VIEWS = {
     // The accountant has no classes screen.
     if (role === "accountant" || isOfficer()) stats.querySelector(".classes").onclick = () => go("students");
     box.append(stats);
+    const current = students.filter(s => s.active !== false);
+    if (current.some(s => s.gender)) box.append(card(null, ["m", "f"].map(g => h("div", { className: "line" },
+      h("span", { textContent: groupName(g) }), h("b", { textContent: current.filter(s => s.gender === g).length })))));
     const reminder = backupReminder();
     if (reminder) box.append(reminder);
     if (role === "head" && !guest) try {
@@ -335,7 +338,7 @@ const VIEWS = {
     let found = [];
     box.append(h("div", { className: "toolbar" },
       pdfButton("downloadList", () => "students " + (x.classes[view.cls] || ""), () => ({
-        title: t("students"), subtitle: (x.classes[view.cls] || t("allClasses")) + "  •  " + t("students") + ": " + found.length,
+        title: t("students"), subtitle: [x.classes[view.cls] || t("allClasses"), groupName(view.gender)].filter(Boolean).join(" — ") + "  •  " + t("students") + ": " + found.length,
         blocks: [{ type: "table", columns: [[t("student_no"), 1.3], [t("name"), 1.8], [t("father_name"), 1.8], [t("class_id"), 1], [t("date_of_birth"), 1.3], [t("admission_date"), 1.3], [t("guardian_name"), 1.5], ...(seesPhones() ? [[t("guardian_phone"), 1.6]] : []), [t("address"), 2], [t("status"), .8]],
           rows: found.map(r => [ltr(r.student_no), r.name, r.father_name, x.classes[r.class_id], r.date_of_birth && day(r.date_of_birth), r.admission_date && day(r.admission_date), r.guardian_name, ...(seesPhones() ? [r.guardian_phone && ltr(r.guardian_phone)] : []), r.address, t(stateOf(r))]) }]
       })),
@@ -345,7 +348,8 @@ const VIEWS = {
       const q = view.query.trim().toLowerCase();
       found = data.filter(r => [r.name, r.student_no, r.father_name].join(" ").toLowerCase().includes(q)
         && (!view.cls || String(r.class_id) === view.cls)
-        && (!view.status || stateOf(r) === view.status))
+        && (!view.status || stateOf(r) === view.status)
+        && inGroup(r, view.gender))
         .sort((a, b) => text(a[view.sort]).localeCompare(text(b[view.sort])));
       const pages = Math.max(1, Math.ceil(found.length / PER_PAGE));
       view.n = Math.min(view.n, pages);
@@ -365,6 +369,7 @@ const VIEWS = {
       el.value = view[key];
       return el;
     };
+    box.append(genderChips(view.gender, v => { view.gender = v; view.n = 1; draw(); }));
     box.append(card(null, h("div", { className: "filters" },
       h("input", { type: "search", placeholder: t("searchName"), ariaLabel: t("search"), value: view.query, oninput: e => { view.query = e.target.value; view.n = 1; fill(); } }),
       select("cls", t("class_id"), [["", t("allClasses")], ...x.classRows.map(c => [String(c.id), c.name])]),
@@ -516,7 +521,7 @@ async function studentProfile(box) {
   box.append(toolbar);
   box.append(h("div", { className: "panels profile" },
     h("div", { className: "panel center" }, avatar(r.name), h("h2", { textContent: r.name }), h("bdi", { textContent: r.student_no }), h("div", {}, stateBadge(r))),
-    card(t("overview"), stateOf(r) === "active" ? null : [line(t("status"), t(stateOf(r))), line(t("statusDate"), r.status_date ? day(r.status_date) : ""), line(t("reason"), r.status_reason)], line(t("father_name"), r.father_name), line(t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""),
+    card(t("overview"), stateOf(r) === "active" ? null : [line(t("status"), t(stateOf(r))), line(t("statusDate"), r.status_date ? day(r.status_date) : ""), line(t("reason"), r.status_reason)], line(t("gender"), genderName(r)), line(t("father_name"), r.father_name), line(t("date_of_birth"), r.date_of_birth ? day(r.date_of_birth) : ""),
       line(t("class_id"), x.classes[r.class_id]), line(t("admission_date"), r.admission_date ? day(r.admission_date) : ""),
       line(t("guardian_name"), r.guardian_name), seesPhones() ? line(t("guardian_phone"), r.guardian_phone) : null, line(t("address"), r.address))));
   await studentExtras(box, r, x, toolbar);
@@ -619,13 +624,15 @@ async function studentForm(box) {
   let saved = row;
   const fresh = row.id === undefined;
   formView(box, [
-    ["personal", [["name","text",true],["father_name","text"],["date_of_birth","date"]]],
+    ["personal", [["name","text",true],["gender","select",true,[["m",t("boy")],["f",t("girl")]]],["father_name","text"],["date_of_birth","date"]]],
     ["enrolment", [["class_id","select",true, x.classRows.filter(c => c.active || c.id === row.class_id).map(c => [c.id, c.name])],["admission_date","date"],["student_no","auto"]]],
     ["guardian", [["guardian_name","text"],["guardian_phone","tel"],["address","text"]]],
     ...(setup ? [["feeDetails", [["admission","select",true,choices],["admission_custom","number"],["tuition","select",true,choices],["tuition_custom","number"]]]] : [])
   ], start, async ({ admission, admission_custom, tuition, tuition_custom, guardian_phone, ...values }) => {
-    const q = client.from("students");
-    const { data, error } = await (saved.id === undefined ? q.insert(values) : q.update(values).eq("id", saved.id)).select();
+    const send = () => { const q = client.from("students"); return (saved.id === undefined ? q.insert(values) : q.update(values).eq("id", saved.id)).select(); };
+    let { data, error } = await send();
+    // Before update_4.1.sql has run the student is still admitted, only without boy / girl.
+    if (error && /gender/.test(error.message)) { delete values.gender; ({ data, error } = await send()); if (!error) toast(t("dbUpdate")); }
     if (error) return error;
     saved = data[0];
     if (role === "head" || isOfficer()) {

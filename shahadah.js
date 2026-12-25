@@ -45,7 +45,7 @@ async function shahadahForm(box, r, x) {
   box.append(card(t("shahadah") + " — " + r.name, h("p", { textContent: t("shahadahHint") })));
   formView(box, [["details", [["name", "text", true], ["father_name", "text", true], ["gender", "select", true, [["m", t("boy")], ["f", t("girl")]]],
     ["birth_year", "number", true], ["course_name", "select", true, [...SHAHADAH_COURSES.map(value => [value, value]), ["other", t("otherCourse")]]], ["course_other", "text"], ["end_year", "number", true], ["obtained", "number", true], ["total", "number", true], ["grade", "text"], ["issue_date", "date", true]]]],
-    { name: r.name, father_name: r.father_name || "", gender: "m", birth_year: (r.date_of_birth || "").slice(0, 4), course_name: "", end_year: today().slice(0, 4),
+    { name: r.name, father_name: r.father_name || "", gender: r.gender || "", birth_year: (r.date_of_birth || "").slice(0, 4), course_name: "", end_year: today().slice(0, 4),
       obtained: tests.length ? sum("obtained") : "", total: tests.length ? sum("total") : 100, issue_date: today() },
     async d => {
       if (d.course_name === "other") d.course_name = d.course_other;

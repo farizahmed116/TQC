@@ -52,3 +52,4 @@
 - `exam.js`: teachers' test papers, saved in `exam_papers` for 7 days.
 - Teachers download a class result of their own subjects; final result per student has total, %, grade, position, pass/fail.
 - Database: run `update_4.0.sql` once in each school's Supabase.
+- 2.24.0: boy / girl on each student (`update_4.1.sql`, both schools): list and result filters, dashboard counts, certificate and message wording, shahadah design.
