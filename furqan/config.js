@@ -1,5 +1,7 @@
 // Madrasa Darul Furqan. Supabase project URL and PUBLISHABLE key only; never a secret key (this repository is public).
 const CONFIG = {
+  // Admission Officer role, test papers, final results (needs update_4.0.sql).
+  v4: true,
   code: "Darul Furqan", apk: "https://github.com/aqedu/TQC/releases/latest/download/DarulFurqan.apk",
   colors: { navy: "#0a1f55", brand: "#0c3487", accent: "#f6c65b" },
   school: {

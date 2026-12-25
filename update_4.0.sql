@@ -1,4 +1,4 @@
--- TQC 4.0: Admission Officer role and teachers' test papers. TQC only (do not run on Darul Furqan).
+-- Version 4.0: Admission Officer role and teachers' test papers. For both schools; run in each school's own project.
 -- Run once in the Supabase SQL Editor. Safe to run again.
 begin;
 
