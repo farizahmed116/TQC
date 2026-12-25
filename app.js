@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.24.1";
+const APP_VERSION = "2.25.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -429,7 +429,7 @@ const VIEWS = {
     const data = await rows("allowed_users", "email");
     if (canEdit()) box.append(h("div", { className: "toolbar" }, btn(t("addUser"), "primary", () => go("users", { edit: {} }), "plus")));
     const toggle = u => {
-      const input = h("input", { type: "checkbox", role: "switch", className: "switch", checked: u.active !== false, disabled: !canEdit(), ariaLabel: t("active") + " " + userName(u) });
+      const input = h("input", { type: "checkbox", role: "switch", className: "switch", checked: u.active !== false, disabled: !canEdit() || u.locked || u.owner, ariaLabel: t("active") + " " + userName(u) });
       input.onchange = async () => {
         if (!input.checked && !await ask(t("deactivateTitle"), t("deactivateText"), t("deactivate"))) { input.checked = true; return; }
         const { error } = await client.from("allowed_users").update({ active: input.checked }).eq("email", u.email);
@@ -442,7 +442,7 @@ const VIEWS = {
       off: u.active === false,
       cells: [h("div", { className: "who" }, avatar(userName(u)), h("span", {}, h("b", { textContent: userName(u) }), h("small", { textContent: u.email }))),
         h("bdi", { textContent: u.email }), badge(t(u.role), u.role === "head" ? "gold" : u.role === "accountant" ? "navy" : "ok"),
-        statusBadge(u.active), toggle(u), canEdit() ? h("div", { className: "rowBtns" }, btn(t("edit"), "outline", () => go("users", { edit: u })), deleteButton(u)) : null]
+        statusBadge(u.active), toggle(u), canEdit() && (!(u.locked || u.owner) || user && u.email === user.email.toLowerCase()) ? h("div", { className: "rowBtns" }, btn(t("edit"), "outline", () => go("users", { edit: u })), deleteButton(u)) : null]
     }))));
     list.classList.add("accounts");
     box.append(list);
@@ -478,7 +478,7 @@ const VIEWS = {
 
 // Removes an account for good. Their class assignments go with it; past records stay.
 function deleteButton(u) {
-  if (user && u.email === user.email.toLowerCase()) return null;
+  if (user && u.email === user.email.toLowerCase() || u.locked || u.owner) return null;
   return btn(t("deleteUser"), "danger", async () => {
     if (!await ask(t("deleteTitle"), userName(u) + " — " + t("deleteText"), t("deleteUser"))) return;
     const { data, error } = await client.from("allowed_users").delete().eq("email", u.email).select();

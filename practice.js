@@ -1,5 +1,5 @@
 // Practice mode for an "owner" account (management): everything can be tried, nothing is saved.
-// Only users (allowed_users) are really added or removed. The database refuses the rest too (update_2.9.sql).
+// The developer account: the database gives it no school data and refuses its changes (update_4.2.sql).
 const practice = { on: false, tables: {} };
 const practiceDirty = () => practice.on && Object.keys(practice.tables).length > 0;
 
@@ -96,6 +96,6 @@ function practiceTable(name, real) {
 
 function practiceClient(c) {
   const real = c.from.bind(c);
-  c.from = name => practice.on && name !== "allowed_users" && name !== "activity_log" ? practiceTable(name, real) : real(name);
+  c.from = name => practice.on ? practiceTable(name, real) : real(name);
   return c;
 }

@@ -53,3 +53,4 @@
 - Teachers download a class result of their own subjects; final result per student has total, %, grade, position, pass/fail.
 - Database: run `update_4.0.sql` once in each school's Supabase.
 - 2.24.0: boy / girl on each student (`update_4.1.sql`, both schools): list and result filters, dashboard counts, certificate and message wording, shahadah design.
+- 2.25.0: locked Head Admins and a developer (owner) account with no access to school data (`update_4.2.sql`; accounts are set with `set_accounts` in the SQL Editor). A new table needs its own `owner_no_read` policy.
