@@ -1,7 +1,7 @@
 // Version 4 (switched on in config.js): the Admission Officer's screens and teachers' test papers.
 const QTYPES = ["qa", "mcq", "blank", "tf"];
-Object.assign(TEXT.ur, { admission_officer: "داخلہ انچارج", results: "فائنل رزلٹ", finalResult: "فائنل رزلٹ", ownResultHint: "اس رزلٹ میں صرف آپ کے اپنے مضامین کے نمبر ہیں۔", exam: "امتحانی پرچہ", q_qa: "سوال جواب", q_mcq: "ایم سی کیوز", q_blank: "خالی جگہ", q_tf: "صحیح / غلط", h_qa: "درج ذیل سوالات کے جواب لکھیں", h_mcq: "درست جواب پر نشان لگائیں", h_blank: "خالی جگہ پُر کریں", h_tf: "صحیح یا غلط لکھیں", question: "سوال لکھیں", qmarks: "اس سوال کے نمبر", ansLines: "جواب کی لائنیں", option: "آپشن", addQ: "سوال شامل کریں", totalMarks: "کل نمبر", makePaper: "پرچہ PDF بنائیں", savePaper: "پرچہ محفوظ کریں", newPaper: "نیا پرچہ", savedPapers: "محفوظ پرچے", daysLeft: "دن باقی", keepHint: "پرچہ 7 دن تک محفوظ رہتا ہے۔ ڈاؤن لوڈ کی ہوئی PDF آپ کے فون میں رہتی ہے۔", paperName: "ٹیسٹ کا نام", rollNo: "رول نمبر", paperTime: "وقت", trueFalse: "( صحیح / غلط )", paperNeeds: "ٹیسٹ کا نام اور کم از کم ایک سوال لکھیں۔", qNeeds: "سوال اور اس کے نمبر لکھیں۔ MCQ میں کم از کم دو آپشن لکھیں۔", openPaper: "کھولیں" });
-Object.assign(TEXT.en, { admission_officer: "Admission Officer", results: "Final results", finalResult: "Final result", ownResultHint: "This result has the marks of your own subjects only.", exam: "Test paper", q_qa: "Question & answer", q_mcq: "MCQs", q_blank: "Fill in the blank", q_tf: "True / False", h_qa: "Answer the following questions", h_mcq: "Tick the correct answer", h_blank: "Fill in the blanks", h_tf: "Write True or False", question: "Question", qmarks: "Marks for this question", ansLines: "Answer lines", option: "Option", addQ: "Add question", totalMarks: "Total marks", makePaper: "Make paper PDF", savePaper: "Save paper", newPaper: "New paper", savedPapers: "Saved papers", daysLeft: "days left", keepHint: "A paper is kept for 7 days. Downloaded PDFs stay on your phone.", paperName: "Test name", rollNo: "Roll number", paperTime: "Time", trueFalse: "( True / False )", paperNeeds: "Enter the test name and at least one question.", qNeeds: "Enter the question and its marks. An MCQ needs at least two options.", openPaper: "Open" });
+Object.assign(TEXT.ur, { admission_officer: "داخلہ انچارج", results: "فائنل رزلٹ", finalResult: "فائنل رزلٹ", ownResultHint: "اس رزلٹ میں صرف آپ کے اپنے مضامین کے نمبر ہیں۔", exam: "امتحانی پرچہ", q_qa: "سوال جواب", q_mcq: "ایم سی کیوز", q_blank: "خالی جگہ", q_tf: "صحیح / غلط", h_qa: "درج ذیل سوالات کے جواب لکھیں", h_mcq: "درست جواب پر نشان لگائیں", h_blank: "خالی جگہ پُر کریں", h_tf: "صحیح یا غلط لکھیں", question: "سوال لکھیں", qmarks: "اس سوال کے نمبر", ansLines: "جواب کی لائنیں", option: "آپشن", addQ: "سوال شامل کریں", totalMarks: "کل نمبر", makePaper: "پرچہ PDF بنائیں", savePaper: "پرچہ محفوظ کریں", newPaper: "نیا پرچہ", savedPapers: "محفوظ پرچے", daysLeft: "دن باقی", keepHint: "پرچہ 7 دن تک محفوظ رہتا ہے۔ ڈاؤن لوڈ کی ہوئی PDF آپ کے فون میں رہتی ہے۔", paperName: "ٹیسٹ کا نام", rollNo: "رول نمبر", paperTime: "وقت", paperNeeds: "ٹیسٹ کا نام اور کم از کم ایک سوال لکھیں۔", qNeeds: "سوال اور اس کے نمبر لکھیں۔ MCQ میں کم از کم دو آپشن لکھیں۔", openPaper: "کھولیں", gotMarks: "حاصل کردہ نمبر", tfRight: "صحیح جملے کے آگے", tfWrong: "اور غلط جملے کے آگے", tfEnd: "کا نشان لگائیں" });
+Object.assign(TEXT.en, { admission_officer: "Admission Officer", results: "Final results", finalResult: "Final result", ownResultHint: "This result has the marks of your own subjects only.", exam: "Test paper", q_qa: "Question & answer", q_mcq: "MCQs", q_blank: "Fill in the blank", q_tf: "True / False", h_qa: "Answer the following questions", h_mcq: "Tick the correct answer", h_blank: "Fill in the blanks", h_tf: "Write True or False", question: "Question", qmarks: "Marks for this question", ansLines: "Answer lines", option: "Option", addQ: "Add question", totalMarks: "Total marks", makePaper: "Make paper PDF", savePaper: "Save paper", newPaper: "New paper", savedPapers: "Saved papers", daysLeft: "days left", keepHint: "A paper is kept for 7 days. Downloaded PDFs stay on your phone.", paperName: "Test name", rollNo: "Roll number", paperTime: "Time", paperNeeds: "Enter the test name and at least one question.", qNeeds: "Enter the question and its marks. An MCQ needs at least two options.", openPaper: "Open", gotMarks: "Marks obtained", tfRight: "Mark true with", tfWrong: "and false with", tfEnd: "" });
 
 if (typeof DEMO !== "undefined") DEMO.exam_papers = [];
 const examPaper = {};
@@ -11,15 +11,17 @@ resetPaper();
 
 function paperDoc(cls, sub) {
   const total = examPaper.list.reduce((n, q) => n + q.marks, 0);
-  const blocks = [{ type: "who" }];
+  const blocks = [];
   let n = 0;
   for (const type of QTYPES) {
     const qs = examPaper.list.filter(q => q.type === type);
     if (!qs.length) continue;
-    blocks.push({ type: "section", text: t("h_" + type), marks: qs.reduce((s, q) => s + q.marks, 0) });
+    blocks.push({ type: "section", text: t("h_" + type), marks: qs.reduce((s, q) => s + q.marks, 0),
+      signs: type === "tf" ? [t("tfRight"), "tick", t("tfWrong"), "cross", t("tfEnd")] : null });
     for (const q of qs) blocks.push({ type: "question", n: ++n, kind: type, text: q.text, options: q.options, marks: q.marks, lines: q.lines });
   }
-  return { title: examPaper.title, subtitle: [cls, sub, t("totalMarks") + ": " + total, examPaper.time && t("paperTime") + ": " + examPaper.time].filter(Boolean).join("  •  "), blocks };
+  blocks.push({ type: "marked" });
+  return { title: examPaper.title, blocks, paper: { cls, subject: sub, total, time: examPaper.time } };
 }
 
 async function examView(box) {

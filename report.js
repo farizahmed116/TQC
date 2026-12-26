@@ -11,7 +11,7 @@ function loadImage(src) {
 
 // blocks: {type:"pairs",title,items:[[label,value]]} | {type:"table",title,columns:[[label,width]],rows} |
 //         {type:"totals",items} | {type:"sign",labels}
-async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, org, showAddress }) {
+async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, org, showAddress, paper }) {
   const rtl = lang === "ur", family = PDF_FONTS[lang];
   await Promise.allSettled([document.fonts.load("24px " + family, rtl ? "ابجد" : "abc"), document.fonts.load("700 24px " + family, rtl ? "ابجد" : "abc")]);
   const logo = await loadImage("logo.png?v=2.4.0");
@@ -25,7 +25,8 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, or
   const left = (s, w) => rtl ? W - M - s - w : M + s;
   const write = (str, s, w, top, size, { bold, color = "#2b2c2e", align = "start" } = {}) => {
     font(size, bold);
-    c.fillStyle = color;
+    // A test paper is printed in black ink only.
+    c.fillStyle = paper && color !== "#fff" ? "#000" : color;
     c.direction = rtl ? "rtl" : "ltr";
     c.textBaseline = "middle";
     const x = left(s, w);
@@ -59,6 +60,7 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, or
     c = canvas.getContext("2d");
     pages.push(canvas);
     c.fillStyle = "#fff"; c.fillRect(0, 0, W, H);
+    if (paper) return paperHead();
     c.fillStyle = CONFIG.colors.brand; c.fillRect(0, 150, W, 6);
     if (logo) {
       const lw = Math.min(250, 130 * logo.width / logo.height), lh = lw * logo.height / logo.width;
@@ -80,6 +82,41 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, or
     }
     if (subtitle) { write(subtitle, 0, inner, y, 21, { color: "#5d6b7e" }); y += lineH(21) + 12; }
   };
+  const box = (s, w, top, h, line = 2) => { c.strokeStyle = "#000"; c.lineWidth = line; c.strokeRect(left(s, w), top, w, h); };
+  const rule = (s, w, top, h = 2) => { c.fillStyle = "#000"; c.fillRect(left(s, w), top, w, h); };
+  // The top of a test paper: a double frame, a grey logo, and a box of details; names go on page one.
+  const paperHead = () => {
+    c.strokeStyle = "#000"; c.lineWidth = 4; c.strokeRect(34, 34, W - 68, H - 68);
+    c.lineWidth = 1; c.strokeRect(44, 44, W - 88, H - 88);
+    y = 66;
+    if (pages.length > 1) { write(title + "  •  " + paper.subject, 0, inner, y, 20, { bold: true, align: "center" }); y += lineH(20) + 8; rule(0, inner, y); y += 18; return; }
+    if (logo) {
+      const lw = Math.min(190, 100 * logo.width / logo.height), lh = lw * logo.height / logo.width;
+      const grey = document.createElement("canvas"); grey.width = logo.width; grey.height = logo.height;
+      const g = grey.getContext("2d"); g.drawImage(logo, 0, 0);
+      const d = g.getImageData(0, 0, grey.width, grey.height), p = d.data;
+      for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.round((.3 * p[i] + .59 * p[i + 1] + .11 * p[i + 2]) * .55);
+      g.putImageData(d, 0, 0);
+      c.drawImage(grey, left(0, lw), y + 4, lw, lh);
+    }
+    write(CONFIG.receiptName || SCHOOL[lang].name, 200, inner - 400, y, 36, { bold: true, align: "center" });
+    y += lineH(36);
+    write(title, 200, inner - 400, y, 26, { bold: true, align: "center" });
+    y += lineH(26) + 14;
+    const cells = [[t("class_id"), paper.cls], [t("subject_id"), paper.subject], [t("totalMarks"), String(paper.total)], [t("paperTime"), paper.time || "—"]];
+    const cw = inner / cells.length, ch = lineH(17) + lineH(22) + 14;
+    cells.forEach(([label, value], i) => {
+      box(i * cw, cw, y, ch);
+      write(label, i * cw, cw, y + 4, 17, { align: "center" });
+      write(value, i * cw, cw, y + 6 + lineH(17), 22, { bold: true, align: "center" });
+    });
+    y += ch + 18;
+    [[t("name"), 0, inner * .5], [t("rollNo"), inner * .52, inner * .22], [t("date"), inner * .76, inner * .24]].forEach(([label, s, w]) => {
+      font(21); const used = c.measureText(label + ":").width + 14;
+      write(label + ":", s, w, y, 21); rule(s + used, w - used, y + lineH(21) - 8);
+    });
+    y += lineH(21) + 14; rule(0, inner, y, 3); y += 20;
+  };
   const room = h => { if (y + h > H - 100) { newPage(); return true; } return false; };
   const heading = text => {
     if (!text) return;
@@ -91,13 +128,29 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, or
   newPage();
   for (const b of blocks) {
     if (b.type === "break") { newPage(); continue; }
-    if (b.type === "who") {
-      [[t("name"), 0, inner * .55], [t("rollNo"), inner * .6, inner * .4]].forEach(([label, s, w]) => {
-        write(label + ":", s, w, y, 22); c.fillStyle = "#2b2c2e"; c.fillRect(left(s + 150, w - 150), y + lineH(22) - 8, w - 150, 2);
-      });
-      y += lineH(22) + 4;
-    }
-    if (b.type === "section") {
+    if (b.type === "section" && paper && b.signs) {
+      room(lineH(24) + 120);
+      let s = 0;
+      for (const part of b.signs) {
+        font(23, true);
+        if (part !== "tick" && part !== "cross") { const w = c.measureText(part).width; write(part, s, w, y, 23, { bold: true }); s += w + 8; continue; }
+        const x = left(s, 28), mid = y + lineH(23) / 2;
+        c.strokeStyle = "#000"; c.lineWidth = 4; c.lineCap = "round"; c.beginPath();
+        if (part === "tick") { c.moveTo(x + 2, mid + 1); c.lineTo(x + 10, mid + 11); c.lineTo(x + 27, mid - 12); }
+        else { c.moveTo(x + 4, mid - 10); c.lineTo(x + 24, mid + 10); c.moveTo(x + 24, mid - 10); c.lineTo(x + 4, mid + 10); }
+        c.stroke(); c.lineCap = "butt";
+        s += 36;
+      }
+      box(inner - 110, 110, y + 2, lineH(24) - 4);
+      write(String(b.marks), inner - 110, 110, y, 22, { bold: true, align: "center" });
+      y += lineH(24) + 4; rule(0, inner, y, 2); y += 10;
+    } else if (b.type === "section" && paper) {
+      room(lineH(24) + 120);
+      write(b.text, 0, inner - 130, y, 24, { bold: true });
+      box(inner - 110, 110, y + 2, lineH(24) - 4);
+      write(String(b.marks), inner - 110, 110, y, 22, { bold: true, align: "center" });
+      y += lineH(24) + 4; rule(0, inner, y, 2); y += 10;
+    } else if (b.type === "section") {
       room(lineH(24) + 120);
       c.fillStyle = "#f1ede8"; c.fillRect(M, y, inner, lineH(24) + 10);
       write(b.text, 14, inner - 200, y + 5, 24, { bold: true });
@@ -105,11 +158,14 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, or
       y += lineH(24) + 14;
     }
     if (b.type === "question") {
-      const lines = wrap(b.n + ".  " + b.text, inner - 130, 23);
-      const extra = b.kind === "qa" ? b.lines * 52 : b.kind === "mcq" ? Math.ceil(b.options.length / 2) * lineH(21) : b.kind === "tf" ? lineH(21) : 0;
+      const bracket = b.kind === "tf", width = inner - (bracket ? 270 : 130);
+      const lines = wrap(b.n + ".  " + b.text, width, 23);
+      const extra = b.kind === "qa" ? b.lines * 52 : b.kind === "mcq" ? Math.ceil(b.options.length / 2) * lineH(21) : 0;
       room(lines.length * lineH(23) + extra + 10);
       write("[" + b.marks + "]", inner - 90, 90, y, 21, { align: "end", color: "#5d6b7e" });
-      lines.forEach((l, i) => write(l, 0, inner - 130, y + i * lineH(23), 23));
+      lines.forEach((l, i) => write(l, 0, width, y + i * lineH(23), 23));
+      // An empty bracket for the tick or the cross.
+      if (bracket) { write("(", inner - 240, 20, y, 30, { align: "center" }); write(")", inner - 130, 20, y, 30, { align: "center" }); }
       y += lines.length * lineH(23);
       if (b.kind === "mcq") {
         b.options.forEach((o, i) => {
@@ -119,9 +175,14 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, or
         });
         y += Math.ceil(b.options.length / 2) * lineH(21);
       }
-      if (b.kind === "tf") { write(t("trueFalse"), 50, inner - 100, y, 21); y += lineH(21); }
-      if (b.kind === "qa") for (let i = 0; i < b.lines; i++) { y += 52; c.fillStyle = "#c9c4bd"; c.fillRect(left(30, inner - 30), y, inner - 30, 1.5); }
+      if (b.kind === "qa") for (let i = 0; i < b.lines; i++) { y += 52; c.fillStyle = paper ? "#777" : "#c9c4bd"; c.fillRect(left(30, inner - 30), y, inner - 30, 1.5); }
       y -= 8;
+    }
+    if (b.type === "marked") {
+      room(150); y += 40;
+      box(0, 380, y, 90, 3); write(t("gotMarks") + ":", 16, 250, y + 24, 22, { bold: true });
+      rule(inner - 340, 340, y + 70); write(t("teacherSign"), inner - 340, 340, y + 76, 18, { align: "center" });
+      y += 100;
     }
     if (b.type === "pairs") {
       heading(b.title);
@@ -194,9 +255,12 @@ async function drawPages({ title, subtitle, blocks, landscape, sample, stamp, or
 
   pages.forEach((canvas, i) => {
     c = canvas.getContext("2d");
-    c.fillStyle = CONFIG.colors.brand; c.fillRect(M, H - 72, inner, 2);
-    write(t("printedOn") + " " + day(new Date()), 0, 500, H - 62, 16, { color: "#5d6b7e" });
-    write(ltr((i + 1) + " / " + pages.length), inner - 200, 200, H - 62, 16, { color: "#5d6b7e", align: "end" });
+    if (paper) write(ltr((i + 1) + " / " + pages.length), 0, inner, H - 82, 16, { align: "center" });
+    else {
+      c.fillStyle = CONFIG.colors.brand; c.fillRect(M, H - 72, inner, 2);
+      write(t("printedOn") + " " + day(new Date()), 0, 500, H - 62, 16, { color: "#5d6b7e" });
+      write(ltr((i + 1) + " / " + pages.length), inner - 200, 200, H - 62, 16, { color: "#5d6b7e", align: "end" });
+    }
     // Sample data must never pass for a real record.
     if (sample || practiceDirty()) {
       c.save();
