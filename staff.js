@@ -2,6 +2,9 @@
 Object.assign(TEXT.ur, { myAttendance: "میری حاضری", checkIn: "حاضر ہوں", checkOut: "چھٹی", checkOutAsk: "کیا آپ واقعی جا رہے ہیں؟", inAt: "آنا", outAt: "جانا", dayDone: "آج کی حاضری مکمل", notIn: "ابھی حاضری نہیں لگائی", noOut: "روانگی درج نہیں", staffToday: "آج عملے کی حاضری", presentDays: "حاضریاں", monthlyReport: "ماہانہ رپورٹ", monthlyText: "طلبہ، حاضری، امتحان، عملہ، فیس، ڈونیشن اور خرچ کی پوری رپورٹ۔", reportDue: "پچھلے مہینے کی رپورٹ تیار ہے، ڈاؤن لوڈ کر لیں۔", makeReport: "رپورٹ PDF بنائیں", r_students: "طلبہ (کلاس وار)", r_total: "کل", r_new: "نئے داخلے", r_left: "منسوخ / چھوڑ جانے والے", r_att: "طلبہ کی حاضری (کلاس وار)", r_absentees: "زیادہ غیر حاضر طلبہ (3 دن یا زیادہ)", r_exams: "امتحان کے نتائج (پاس 40%)", r_top: "پہلی تین پوزیشنیں", r_staff: "عملے کی حاضری", r_times: "عملے کے آنے جانے کا وقت", r_work: "اساتذہ کا کام", r_days: "حاضری لگائی (دن)", r_tests: "ٹیسٹ درج کیے", r_notes: "نوٹ", r_fees: "اس مہینے کی فیس", r_unpaid: "بقایا والے", r_received: "کس نے کتنی فیس وصول کی", r_donations: "ڈونیشن", r_expenses: "اخراجات", r_summary: "خلاصہ", r_income: "کل آمدن (فیس + ڈونیشن)", r_spent: "کل خرچ", r_left2: "فرق", r_name: "نام", r_role: "عہدہ", r_date: "تاریخ" });
 Object.assign(TEXT.en, { myAttendance: "My attendance", checkIn: "Check in", checkOut: "Check out", checkOutAsk: "Are you leaving now?", inAt: "In", outAt: "Out", dayDone: "Today's attendance is complete", notIn: "Not checked in yet", noOut: "No check-out", staffToday: "Staff today", presentDays: "Days present", monthlyReport: "Monthly report", monthlyText: "Students, attendance, exams, staff, fees, donations and expenses in one report.", reportDue: "Last month's report is ready to download.", makeReport: "Make report PDF", r_students: "Students by class", r_total: "Total", r_new: "New admissions", r_left: "Cancelled or left", r_att: "Student attendance by class", r_absentees: "Most absent students (3 days or more)", r_exams: "Exam results (pass 40%)", r_top: "Top three positions", r_staff: "Staff attendance", r_times: "Staff check-in and check-out times", r_work: "Teachers' work", r_days: "Days attendance marked", r_tests: "Tests entered", r_notes: "Notes", r_fees: "This month's fees", r_unpaid: "Unpaid", r_received: "Fees received by", r_donations: "Donations", r_expenses: "Expenses", r_summary: "Summary", r_income: "Total income (fees + donations)", r_spent: "Total expenses", r_left2: "Difference", r_name: "Name", r_role: "Role", r_date: "Date" });
 
+Object.assign(TEXT.ur, { whichReport: "کون سی رپورٹ", fullReport: "مکمل رپورٹ", part_students: "طلبہ اور داخلے", part_att: "طلبہ کی حاضری اور غیر حاضری", part_exams: "امتحان کے نتائج", part_staff: "اساتذہ اور عملے کی حاضری", part_work: "اساتذہ کا کام", part_fees: "فیس", part_money: "ڈونیشن اور اخراجات" });
+Object.assign(TEXT.en, { whichReport: "Which report", fullReport: "Full report", part_students: "Students and admissions", part_att: "Student attendance and absence", part_exams: "Exam results", part_staff: "Teacher and staff attendance", part_work: "Teachers' work", part_fees: "Fees", part_money: "Donations and expenses" });
+
 const STAFF_ROLES = ["teacher", "accountant", "admission_officer"];
 const karachi = (iso, options) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "Asia/Karachi", ...options });
 const timeOf = iso => iso ? ltr(karachi(iso, { hour: "numeric", minute: "2-digit" })) : "—";
@@ -55,10 +58,15 @@ async function staffToday(x) {
   }));
 }
 
+// Each part of the report can also be taken on its own.
+const REPORT_PARTS = {
+  students: ["r_students", "r_new", "r_left"], att: ["r_att", "r_absentees"], exams: ["r_exams", "r_top"],
+  staff: ["r_staff", "r_times"], work: ["r_work"], fees: ["r_fees", "r_unpaid", "r_received"], money: ["r_donations", "r_expenses", "totals"]
+};
 const reportKey = "tqcMonthly" + (CONFIG.code === "TQC" ? "" : "-" + CONFIG.code);
 const lastMonth = () => { const [y, m] = thisMonth().split("-").map(Number); return m === 1 ? (y - 1) + "-12" : y + "-" + pad2(m - 1); };
 
-async function monthlyDoc(month) {
+async function monthlyDoc(month, part = "") {
   const start = month + "-01", end = monthEnd(month), inMonth = v => String(v || "").slice(0, 7) === month;
   const [x, students, attendance, marks, invoices, payments, donations, expenses, comments, staffRows] = await Promise.all([
     lookups(), studentRows(),
@@ -70,7 +78,7 @@ async function monthlyDoc(month) {
   const byStudent = Object.fromEntries(students.map(s => [s.id, s]));
   const nameOfStudent = id => (byStudent[id] || {}).name || "", className = id => x.classes[id] || "";
   const sum = (list, key = "amount") => Math.round(list.reduce((n, r) => n + Number(r[key]), 0) * 100) / 100;
-  const table = (title, columns, list) => ({ type: "table", title: t(title), columns, rows: list });
+  const table = (key, columns, list) => ({ type: "table", key, title: t(key), columns, rows: list });
   const blocks = [];
 
   // Students
@@ -137,7 +145,7 @@ async function monthlyDoc(month) {
   // Money
   const billed = invoices.filter(i => inMonth(i.month)), received = payments.filter(p => inMonth(p.paid_on));
   const line = (label, value) => [t(label), value];
-  blocks.push({ type: "pairs", title: t("r_fees"), items: [line("billed", money(sum(billed))), line("collected", money(sum(billed, "paid"))), line("balance", money(sum(billed) - sum(billed, "paid")))] });
+  blocks.push({ type: "pairs", key: "r_fees", title: t("r_fees"), items: [line("billed", money(sum(billed))), line("collected", money(sum(billed, "paid"))), line("balance", money(sum(billed) - sum(billed, "paid")))] });
   blocks.push(table("r_unpaid", [[t("r_name"), 3], [t("class_id"), 2], [t("balance"), 2]],
     billed.filter(i => balance(i) > 0).map(i => [nameOfStudent(i.student_id), className((byStudent[i.student_id] || {}).class_id), money(balance(i))])));
   blocks.push(table("r_received", [[t("r_name"), 3], [t("amount"), 2]],
@@ -147,24 +155,25 @@ async function monthlyDoc(month) {
   blocks.push(table("r_donations", [[t("fund"), 3], [t("amount"), 2]], grouped(gifts, "fund").map(([k, v]) => [t("fund_" + k), v])));
   blocks.push(table("r_expenses", [[t("category"), 3], [t("amount"), 2]], grouped(spent, "category").map(([k, v]) => [t("cat_" + k), v])));
   const income = sum(received) + sum(gifts);
-  blocks.push({ type: "totals", items: [[t("r_income"), money(income)], [t("r_spent"), money(sum(spent))], [t("r_left2"), money(income - sum(spent))]] });
+  blocks.push({ type: "totals", key: "totals", items: [[t("r_income"), money(income)], [t("r_spent"), money(sum(spent))], [t("r_left2"), money(income - sum(spent))]] });
 
   if (staffRows) blocks.push(table("r_times", [[t("r_date"), 2], [t("r_name"), 3], [t("inAt"), 2], [t("outAt"), 2]],
       staffRows.map(r => [day(r.date), nameOf(r.email), timeOf(r.check_in), r.check_out ? timeOf(r.check_out) : t("noOut")])));
 
-  return { title: t("monthlyReport"), subtitle: monthName(month), blocks };
+  return { title: part ? t("part_" + part) : t("monthlyReport"), subtitle: monthName(month), blocks: part ? blocks.filter(b => REPORT_PARTS[part].includes(b.key)) : blocks };
 }
 
 function monthlyCard() {
   if (role !== "head" || guest) return null;
   const input = h("input", { type: "month", value: view.reportMonth || lastMonth(), max: thisMonth(), ariaLabel: t("month"), dir: "ltr" });
   input.onchange = () => { view.reportMonth = input.value; };
-  const make = pdfButton("makeReport", () => "report " + input.value, async () => {
-    const month = input.value || lastMonth(), doc = await monthlyDoc(month);
-    if (month === lastMonth()) try { localStorage.setItem(reportKey, month); } catch (e) {}
+  const which = chooser(view.reportPart || "", t("whichReport"), [["", t("fullReport")], ...Object.keys(REPORT_PARTS).map(k => [k, t("part_" + k)])], v => { view.reportPart = v; });
+  const make = pdfButton("makeReport", () => "report " + (view.reportPart ? view.reportPart + " " : "") + input.value, async () => {
+    const month = input.value || lastMonth(), part = view.reportPart || "", doc = await monthlyDoc(month, part);
+    if (!part && month === lastMonth()) try { localStorage.setItem(reportKey, month); } catch (e) {}
     return doc;
   }, "primary");
-  return card(t("monthlyReport"), h("p", { textContent: t("monthlyText") }), h("div", { className: "toolbar" }, input, make));
+  return card(t("monthlyReport"), h("p", { textContent: t("monthlyText") }), h("div", { className: "filters stack" }, which, h("label", { className: "pick" }, h("small", { textContent: t("month") }), input)), h("div", { className: "toolbar" }, make));
 }
 // Shown on the dashboard for the first ten days of a month, until the report has been made.
 function monthlyReminder() {
