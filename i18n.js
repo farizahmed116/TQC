@@ -2,7 +2,7 @@ const TEXT = {
   ur: {
     title:"TQC", wait:"انتظار کریں…",
     updateTitle:"نئی اپڈیٹ آ گئی ہے", updateText:"ایپ استعمال کرنے کے لیے پہلے اپڈیٹ کریں۔", updateBtn:"اپڈیٹ کریں",
-    offline:"کنکشن نہیں ہو سکا۔ انٹرنیٹ دیکھیں۔", retry:"دوبارہ کوشش کریں",
+    offline:"کنکشن نہیں ہو سکا۔ انٹرنیٹ دیکھیں۔ بغیر نیٹ حاضری کے لیے پہلے ایک بار نیٹ پر ایپ کھولیں۔", retry:"دوبارہ کوشش کریں",
     loginText:"صرف منظور شدہ ای میل سے لاگ اِن ہو سکتا ہے۔", loginBtn:"Google سے لاگ اِن کریں",
     notSet:"لاگ اِن ابھی سیٹ نہیں ہوا۔", notAllowed:"اس ای میل کو اجازت نہیں ہے۔", error:"مسئلہ ہوا، دوبارہ کوشش کریں۔",
     donations:"ڈونیشن", receiveDonation:"ڈونیشن وصول کریں", donor_name:"دینے والے کا نام", donor_phone:"فون نمبر", fund:"مد", purpose:"تفصیل (دیگر کے لیے)", ref_no:"چیک / ڈرافٹ / حوالہ نمبر", received_on:"تاریخ", cheque:"چیک", draft:"ڈرافٹ",
@@ -45,7 +45,7 @@ const TEXT = {
   en: {
     title:"TQC", wait:"Please wait…",
     updateTitle:"A new update is available", updateText:"Please update before using the app.", updateBtn:"Update",
-    offline:"Could not connect. Check your internet.", retry:"Try again",
+    offline:"Could not connect. Check your internet. For attendance without internet, first open the app once with internet.", retry:"Try again",
     loginText:"Only approved email addresses can sign in.", loginBtn:"Continue with Google",
     notSet:"Sign-in is not set up yet.", notAllowed:"This email is not approved.", error:"Something went wrong. Please try again.",
     donations:"Donations", receiveDonation:"Receive donation", donor_name:"Donor's name", donor_phone:"Phone", fund:"On account of", purpose:"Details (for Other)", ref_no:"Cheque / draft / reference no.", received_on:"Date", cheque:"Cheque", draft:"Draft",

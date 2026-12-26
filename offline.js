@@ -1,7 +1,7 @@
 // Attendance without internet (update_4.7.sql): students' register and the staff member's own check in / out.
 // While online the app keeps a small list on the phone; offline entries wait in a queue and are sent later.
-Object.assign(TEXT.ur, { offTitle: "نیٹ نہیں — صرف حاضری", offOthers: "فیس، رپورٹس، پیغامات اور باقی چیزوں کے لیے نیٹ چاہیے۔", offSaved: "فون میں محفوظ ہو گئی۔ نیٹ آنے پر بھیجی جائے گی۔", offWaiting: "ابھی نہیں بھیجے گئے اندراج", offSendNow: "ابھی بھیجیں", offSent: "آف لائن حاضری بھیج دی گئی", offRejected: "یہ حاضری نہیں بھیجی جا سکی، ہیڈ ایڈمن کو بتائیں", offOk: "ٹھیک ہے", offMark: "آف لائن", offListFrom: "فہرست کب کی ہے", offNoClass: "کوئی کلاس محفوظ نہیں۔ نیٹ پر ایک بار ایپ کھولیں۔", offLogout: "کچھ حاضری ابھی نہیں بھیجی گئی۔ وہ اسی فون میں رہے گی اور دوبارہ اسی ای میل سے لاگ ان پر بھیجی جائے گی۔" });
-Object.assign(TEXT.en, { offTitle: "No internet — attendance only", offOthers: "Fees, reports, messages and everything else need internet.", offSaved: "Saved on this phone. It will be sent when there is internet.", offWaiting: "Entries not sent yet", offSendNow: "Send now", offSent: "Offline attendance sent", offRejected: "This attendance could not be sent. Tell the Head Admin", offOk: "OK", offMark: "Offline", offListFrom: "List saved on", offNoClass: "No class saved. Open the app once with internet.", offLogout: "Some attendance is not sent yet. It stays on this phone and is sent when you sign in with the same email again." });
+Object.assign(TEXT.ur, { offTitle: "نیٹ نہیں — صرف حاضری", offPractice: "پریکٹس — کچھ بھی محفوظ یا ارسال نہیں ہوگا", offOthers: "فیس، رپورٹس، پیغامات اور باقی چیزوں کے لیے نیٹ چاہیے۔", offSaved: "فون میں محفوظ ہو گئی۔ نیٹ آنے پر بھیجی جائے گی۔", offWaiting: "ابھی نہیں بھیجے گئے اندراج", offSendNow: "ابھی بھیجیں", offSent: "آف لائن حاضری بھیج دی گئی", offRejected: "یہ حاضری نہیں بھیجی جا سکی، ہیڈ ایڈمن کو بتائیں", offOk: "ٹھیک ہے", offMark: "آف لائن", offListFrom: "فہرست کب کی ہے", offNoClass: "کوئی کلاس محفوظ نہیں۔ نیٹ پر ایک بار ایپ کھولیں۔", offLogout: "کچھ حاضری ابھی نہیں بھیجی گئی۔ وہ اسی فون میں رہے گی اور دوبارہ اسی ای میل سے لاگ ان پر بھیجی جائے گی۔" });
+Object.assign(TEXT.en, { offTitle: "No internet — attendance only", offPractice: "Practice — nothing is saved or sent", offOthers: "Fees, reports, messages and everything else need internet.", offSaved: "Saved on this phone. It will be sent when there is internet.", offWaiting: "Entries not sent yet", offSendNow: "Send now", offSent: "Offline attendance sent", offRejected: "This attendance could not be sent. Tell the Head Admin", offOk: "OK", offMark: "Offline", offListFrom: "List saved on", offNoClass: "No class saved. Open the app once with internet.", offLogout: "Some attendance is not sent yet. It stays on this phone and is sent when you sign in with the same email again." });
 
 const keep = (name, value) => { try { value === undefined ? localStorage.removeItem(name + "-" + CONFIG.code) : localStorage.setItem(name + "-" + CONFIG.code, JSON.stringify(value)); return true; } catch (e) { return false; } };
 const kept = name => { try { return JSON.parse(localStorage.getItem(name + "-" + CONFIG.code)); } catch (e) { return null; } };
@@ -13,7 +13,7 @@ const netError = e => !navigator.onLine || !!e && /fetch|network|load failed/i.t
 function addQueue(item) {
   // A register saved twice for the same class and day replaces the earlier one.
   const rest = queue().filter(q => !(item.type === "class" && q.type === "class" && q.uid === user.id && q.classId === item.classId && q.date === item.date));
-  const ok = keep("tqcQueue", [...rest, { ...item, id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), uid: user.id }]);
+  const ok = keep("tqcQueue", [...rest, { ...item, practice: practice.on || !!(kept("tqcOffline") || {}).practice, id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), uid: user.id }]);
   toast(t(ok ? "offSaved" : "saveError"));
   return ok;
 }
@@ -27,6 +27,7 @@ async function sendQueue() {
   let sent = 0;
   try {
     for (const q of myQueue()) {
+      if (q.practice) { keep("tqcQueue", queue().filter(x => x.id !== q.id)); toast(t("practiceSaved")); continue; }
       const { data, error } = q.type === "class" ? await client.rpc("offline_attendance", { p_class: q.classId, p_date: q.date, p_marks: q.marks })
         : await client.rpc("offline_staff", { p_kind: q.type, p_at: q.at });
       // No connection, or update_4.7.sql not run yet: keep it and try again later.
@@ -52,12 +53,14 @@ function offlineNotice() {
 }
 
 // What the offline screen needs, and no more: class lists with names, and the person's own day.
-let saving = false;
+// The developer account has only invented practice data: it can try this screen, and nothing is ever sent.
+let saving = false, again = false;
 async function saveOffline(owner) {
-  if (saving || guest || !user || practice.on || owner) return;
+  if (guest || !user || (owner && !practice.on)) return;
+  if (saving) { again = true; return; }  // the role was switched meanwhile: save once more afterwards
   saving = true;
   try {
-    const me = user.email.toLowerCase(), data = { user: { id: user.id, email: user.email, user_metadata: { lang } }, role, name: $("who").textContent, at: new Date().toISOString(), classes: [], marks: {}, staff: null };
+    const me = user.email.toLowerCase(), data = { user: { id: user.id, email: user.email, user_metadata: { lang } }, role, name: $("who").textContent, practice: practice.on, at: new Date().toISOString(), classes: [], marks: {}, staff: null };
     if (role === "head" || role === "teacher") {
       const [classes, students, links] = await Promise.all([rows("classes", "name"), studentRows(), rows("assignments", "id")]);
       const mine = new Set(links.filter(a => a.teacher_email === me).map(a => a.class_id));
@@ -73,6 +76,7 @@ async function saveOffline(owner) {
     keep("tqcOffline", data);
   } catch (e) { /* the earlier copy stays */ }
   saving = false;
+  if (again) { again = false; saveOffline(owner); }
 }
 
 let offClass = "";
@@ -80,7 +84,7 @@ function drawOffline() {
   const data = kept("tqcOffline"), box = $("offwork");
   if (!data) return;
   const waiting = myQueue(), date = today();
-  const nodes = [h("h2", { textContent: t("offTitle") }), h("p", {}, h("small", { textContent: t("offListFrom") + ": " + new Date(data.at).toLocaleString(locale()) }))];
+  const nodes = [h("h2", { textContent: t("offTitle") }), data.practice ? h("p", {}, h("b", { textContent: t("offPractice") })) : null, h("p", {}, h("small", { textContent: t("offListFrom") + ": " + new Date(data.at).toLocaleString(locale()) }))];
   if (waiting.length) nodes.push(card(t("offWaiting") + ": " + waiting.length, waiting.map(q => h("p", { textContent: entryName(q), dir: "auto" }))));
 
   if (STAFF_ROLES.includes(data.role)) {
@@ -129,7 +133,7 @@ function drawOffline() {
     }
   }
   nodes.push(h("p", {}, h("small", { textContent: t("offOthers") })), btn(t("retry"), "outline", () => start()));
-  box.replaceChildren(...nodes);
+  box.replaceChildren(...nodes.filter(Boolean));
 }
 
 // Without internet: the attendance screen if this phone has a saved list, else the plain "offline" message.
