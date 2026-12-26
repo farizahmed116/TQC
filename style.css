@@ -273,3 +273,7 @@ button.big{min-height:56px;padding:8px 36px;font-size:1.15em;font-weight:700}
 
 /* The view-mode buttons hold Urdu words, so they use Nastaleeq too. */
 html[lang=ur] .lang button:not([data-lang]){font-family:"Jameel Noori Nastaleeq","Noto Naskh Arabic",serif;font-size:17px;font-weight:400}
+
+/* Fingerprint / face lock screen */
+#lockScreen{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#f6f2ed;color:var(--ink,#222)}
+#lockScreen img{max-width:60vw;max-height:140px;object-fit:contain}

@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.35.0";
+const APP_VERSION = "2.36.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -480,6 +480,8 @@ const VIEWS = {
         btn(t("shareApp"), "primary", shareApp), btn(t("logout"), "outline", logout)),
       card(t("updateCenter"), h("div", { className: "state" }, icon("refresh"), h("b", { textContent: t("version") + " " + APP_VERSION }),
         btn(t("checkUpdate"), "primary", async () => { if (await isCurrent()) toast(t("upToDate")); })))));
+    const lock = lockCard();
+    if (lock) box.append(lock);
     const monthly = monthlyCard();
     if (monthly) box.append(monthly);
     const backup = backupCard();
@@ -778,6 +780,7 @@ function loadScript(src) {
 }
 
 function toLogin(key = "") {
+  lockClose(); unlocked = false;
   user = null; role = null; guest = false; msgKey = key; fullName = ""; view = { page: "home" };
   if (channel) { client.removeChannel(channel); channel = null; }
   $("view").replaceChildren();
@@ -821,7 +824,7 @@ async function start() {
     showPractice(!!data.owner);
     const saved = user.user_metadata && user.user_metadata.lang;
     if (saved === "ur" || saved === "en") setLang(saved, false); else setLang(lang);
-    if (await isCurrent()) { show("app"); listen(); go("home"); }
+    if (await isCurrent()) { show("app"); listen(); go("home"); lockStart(); }
   } catch (e) {
     // A weak connection must not look like being signed out.
     if (!navigator.onLine || /fetch|network|load/i.test(e && (e.message || e.type) || "")) show("offline");
