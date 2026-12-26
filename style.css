@@ -253,3 +253,13 @@ label[hidden]{display:none!important}
 #sideEmail{display:block;overflow-wrap:anywhere;opacity:.8}
 .banner bdi{overflow-wrap:anywhere}
 .genderChips{margin-bottom:12px}
+/* Easier reading on phones. Nastaliq looks much smaller than Latin text at the same size. */
+html[lang=ur] body,html[lang=ur] button,html[lang=ur] input,html[lang=ur] select,html[lang=ur] textarea{font-size:20px}
+html[lang=en] body,html[lang=en] button,html[lang=en] input,html[lang=en] select,html[lang=en] textarea{font-size:15.5px}
+html[lang=ur] small{font-size:.94em}
+html[lang=en] small{font-size:.9em}
+html[lang=ur] .badge,html[lang=ur] th,html[lang=ur] .act time,html[lang=ur] .hint,html[lang=ur] .person .line,html.app[lang=ur] td::before{font-size:.94em}
+html[lang=ur] h2{font-size:26px}
+html.app[lang=ur] .tab{font-size:17px;line-height:1.7}
+html.app[lang=en] .tab{font-size:12px;padding-left:0;padding-right:0}
+html[lang=ur] .lang button[data-lang=ur]{font-size:19px}
