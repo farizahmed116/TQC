@@ -270,3 +270,6 @@ html[lang=ur] .lang button[data-lang=ur]{font-size:19px}
 button.big{min-height:56px;padding:8px 36px;font-size:1.15em;font-weight:700}
 .filters.stack{display:grid;grid-template-columns:1fr;gap:10px}
 .filters.stack .pick>select,.filters.stack .pick>input{width:100%}
+
+/* The view-mode buttons hold Urdu words, so they use Nastaleeq too. */
+html[lang=ur] .lang button:not([data-lang]){font-family:"Jameel Noori Nastaleeq","Noto Naskh Arabic",serif;font-size:17px;font-weight:400}
