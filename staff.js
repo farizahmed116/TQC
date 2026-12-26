@@ -1,0 +1,174 @@
+// Staff attendance (check in / check out) and the Head Admin's monthly report (update_4.4.sql).
+Object.assign(TEXT.ur, { myAttendance: "میری حاضری", checkIn: "حاضر ہوں", checkOut: "چھٹی", checkOutAsk: "کیا آپ واقعی جا رہے ہیں؟ آج کا وقت محفوظ ہو جائے گا۔", inAt: "آنا", outAt: "جانا", dayDone: "آج کی حاضری مکمل", notIn: "ابھی حاضری نہیں لگائی", noOut: "روانگی درج نہیں", staffToday: "آج عملے کی حاضری", myMonth: "اس مہینے حاضری کے دن", monthlyReport: "ماہانہ رپورٹ", monthlyText: "طلبہ، حاضری، امتحان، عملہ، فیس، ڈونیشن اور خرچ کی پوری رپورٹ۔", reportDue: "پچھلے مہینے کی رپورٹ تیار ہے، ڈاؤن لوڈ کر لیں۔", makeReport: "رپورٹ PDF بنائیں", r_students: "طلبہ (کلاس وار)", r_total: "کل", r_new: "نئے داخلے", r_left: "منسوخ / چھوڑ جانے والے", r_att: "طلبہ کی حاضری (کلاس وار)", r_absentees: "زیادہ غیر حاضر طلبہ (3 دن یا زیادہ)", r_exams: "امتحان کے نتائج (پاس 40%)", r_top: "پہلی تین پوزیشنیں", r_staff: "عملے کی حاضری", r_times: "عملے کے آنے جانے کا وقت", r_work: "اساتذہ کا کام", r_days: "حاضری لگائی (دن)", r_tests: "ٹیسٹ درج کیے", r_notes: "نوٹ", r_fees: "اس مہینے کی فیس", r_unpaid: "بقایا والے", r_received: "کس نے کتنی فیس وصول کی", r_donations: "ڈونیشن", r_expenses: "اخراجات", r_summary: "خلاصہ", r_income: "کل آمدن (فیس + ڈونیشن)", r_spent: "کل خرچ", r_left2: "فرق", r_name: "نام", r_role: "عہدہ", r_date: "تاریخ" });
+Object.assign(TEXT.en, { myAttendance: "My attendance", checkIn: "Check in", checkOut: "Check out", checkOutAsk: "Are you leaving now? Today's time will be saved.", inAt: "In", outAt: "Out", dayDone: "Today's attendance is complete", notIn: "Not checked in yet", noOut: "No check-out", staffToday: "Staff today", myMonth: "Days present this month", monthlyReport: "Monthly report", monthlyText: "Students, attendance, exams, staff, fees, donations and expenses in one report.", reportDue: "Last month's report is ready to download.", makeReport: "Make report PDF", r_students: "Students by class", r_total: "Total", r_new: "New admissions", r_left: "Cancelled or left", r_att: "Student attendance by class", r_absentees: "Most absent students (3 days or more)", r_exams: "Exam results (pass 40%)", r_top: "Top three positions", r_staff: "Staff attendance", r_times: "Staff check-in and check-out times", r_work: "Teachers' work", r_days: "Days attendance marked", r_tests: "Tests entered", r_notes: "Notes", r_fees: "This month's fees", r_unpaid: "Unpaid", r_received: "Fees received by", r_donations: "Donations", r_expenses: "Expenses", r_summary: "Summary", r_income: "Total income (fees + donations)", r_spent: "Total expenses", r_left2: "Difference", r_name: "Name", r_role: "Role", r_date: "Date" });
+
+const STAFF_ROLES = ["teacher", "accountant", "admission_officer"];
+const karachi = (iso, options) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "Asia/Karachi", ...options });
+const timeOf = iso => iso ? ltr(karachi(iso, { hour: "numeric", minute: "2-digit" })) : "—";
+const minutesOf = v => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
+// Late: a teacher who checks in more than 10 minutes after their first class starts.
+function isLate(row, links) {
+  const starts = links.filter(a => a.teacher_email === row.email && a.start_time).map(a => minutesOf(String(a.start_time)));
+  return starts.length > 0 && minutesOf(karachi(row.check_in, { hour12: false, hour: "2-digit", minute: "2-digit" })) > Math.min(...starts) + 10;
+}
+
+// The signed-in person's own button: check in, then check out, then nothing until tomorrow.
+async function staffCard() {
+  if (guest || !STAFF_ROLES.includes(role)) return null;
+  const me = user.email.toLowerCase();
+  let mine;
+  try { mine = await rows("staff_attendance", "date", true, { eq: { email: me }, gte: { date: thisMonth() + "-01" } }); }
+  catch (e) { return null; }  // until update_4.4.sql has run
+  const now = mine.find(r => r.date === today());
+  const press = async (b, work) => {
+    b.disabled = true;
+    const { error } = await work();
+    toast(t(error ? "saveError" : "saved"));
+    draw();
+  };
+  const button = (label, kind, work) => btn(t(label), kind + " big", async e => {
+    const b = e.currentTarget;
+    if (label === "checkOut" && !await ask(t("checkOut"), t("checkOutAsk"), t("checkOut"))) return;
+    press(b, work);
+  }, "check");
+  const action = !now ? button("checkIn", "primary", () => client.from("staff_attendance").insert({ email: me, date: today(), check_in: new Date().toISOString() }))
+    : !now.check_out ? button("checkOut", "navy", () => client.from("staff_attendance").update({ check_out: new Date().toISOString() }).eq("id", now.id))
+    : h("p", {}, h("b", { textContent: t("dayDone") }));
+  return card(t("myAttendance"),
+    now ? h("p", { textContent: [t("inAt") + ": " + timeOf(now.check_in), now.check_out ? t("outAt") + ": " + timeOf(now.check_out) : ""].filter(Boolean).join("  •  ") }) : h("p", { textContent: t("notIn") }),
+    h("div", { className: "actions" }, action),
+    h("p", {}, h("small", { textContent: t("myMonth") + ": " + mine.length })));
+}
+
+// The Head Admin's read-only list for today.
+async function staffToday(x) {
+  if (guest || role !== "head") return null;
+  let list;
+  try { list = await rows("staff_attendance", "id", true, { eq: { date: today() } }); } catch (e) { return null; }
+  const people = x.users.filter(u => STAFF_ROLES.includes(u.role) && u.active !== false);
+  if (!people.length) return null;
+  return card(t("staffToday"), people.map(u => {
+    const r = list.find(a => a.email === u.email);
+    const value = !r ? t("notIn") : [t("inAt") + ": " + timeOf(r.check_in), r.check_out ? t("outAt") + ": " + timeOf(r.check_out) : "", isLate(r, x.links) ? t("late") : ""].filter(Boolean).join("  •  ");
+    return h("div", { className: "line" }, h("b", { textContent: userName(u), dir: "auto" }), h("span", { textContent: value }));
+  }));
+}
+
+const reportKey = "tqcMonthly" + (CONFIG.code === "TQC" ? "" : "-" + CONFIG.code);
+const lastMonth = () => { const [y, m] = thisMonth().split("-").map(Number); return m === 1 ? (y - 1) + "-12" : y + "-" + pad2(m - 1); };
+
+async function monthlyDoc(month) {
+  const start = month + "-01", end = monthEnd(month), inMonth = v => String(v || "").slice(0, 7) === month;
+  const [x, students, attendance, marks, invoices, payments, donations, expenses, comments, staffRows] = await Promise.all([
+    lookups(), studentRows(),
+    rows("attendance", "id", true, { gte: { date: start }, lte: { date: end } }),
+    rows("test_marks", "id", true, { gte: { date: start }, lte: { date: end } }),
+    rows("fee_invoices", "id"), rows("fee_payments", "id"), rows("donations", "id"), rows("expenses", "id"),
+    rows("student_comments", "id"),
+    rows("staff_attendance", "date", true, { gte: { date: start }, lte: { date: end } }).catch(() => null)]);
+  const byStudent = Object.fromEntries(students.map(s => [s.id, s]));
+  const nameOfStudent = id => (byStudent[id] || {}).name || "", className = id => x.classes[id] || "";
+  const sum = (list, key = "amount") => Math.round(list.reduce((n, r) => n + Number(r[key]), 0) * 100) / 100;
+  const table = (title, columns, list) => ({ type: "table", title: t(title), columns, rows: list });
+  const blocks = [];
+
+  // Students
+  const enrolled = students.filter(s => (!s.admission_date || s.admission_date <= end) && (stateOf(s) === "active" || s.status_date > end));
+  const classRows = x.classRows.filter(c => c.active || enrolled.some(s => s.class_id === c.id));
+  const count = list => [list.filter(s => s.gender === "m").length, list.filter(s => s.gender === "f").length, list.length];
+  blocks.push(table("r_students", [[t("class_id"), 3], [groupName("m"), 1], [groupName("f"), 1], [t("r_total"), 1]],
+    [...classRows.map(c => [c.name, ...count(enrolled.filter(s => s.class_id === c.id))]), [t("r_total"), ...count(enrolled)]]));
+  const admitted = students.filter(s => inMonth(s.admission_date));
+  blocks.push(table("r_new", [[t("r_name"), 3], [t("class_id"), 2], [t("r_date"), 2]], admitted.map(s => [s.name, className(s.class_id), day(s.admission_date)])));
+  const gone = students.filter(s => stateOf(s) !== "active" && inMonth(s.status_date));
+  blocks.push(table("r_left", [[t("r_name"), 3], [t("class_id"), 2], [t("status"), 2], [t("reason"), 3]], gone.map(s => [s.name, className(s.class_id), t(stateOf(s)), s.status_reason])));
+
+  // Student attendance
+  const tally = list => ["present", "absent", "late"].map(k => list.filter(a => a.status === k).length);
+  blocks.push(table("r_att", [[t("class_id"), 3], [t("present"), 1], [t("absent"), 1], [t("late"), 1], ["%", 1]], classRows.map(c => {
+    const [p, a, l] = tally(attendance.filter(r => r.class_id === c.id));
+    return [c.name, p, a, l, p + a + l ? Math.round((p + l) * 100 / (p + a + l)) + "%" : "—"];
+  })));
+  const absences = {};
+  for (const a of attendance) if (a.status === "absent") absences[a.student_id] = (absences[a.student_id] || 0) + 1;
+  blocks.push(table("r_absentees", [[t("r_name"), 3], [t("class_id"), 2], [t("absent"), 1]],
+    Object.entries(absences).filter(e => e[1] >= 3).sort((a, b) => b[1] - a[1]).map(([id, n]) => [nameOfStudent(id), className((byStudent[id] || {}).class_id), n])));
+
+  // Exams: one exam is the same test name in one class; passing needs 40% in every subject.
+  const exams = {};
+  for (const m of marks) {
+    const exam = exams[m.class_id + "|" + m.title.trim()] ||= { cls: m.class_id, title: m.title.trim(), students: {} };
+    const s = exam.students[m.student_id] ||= { got: 0, total: 0, passed: true };
+    s.got += Number(m.obtained); s.total += Number(m.total);
+    if (Number(m.obtained) * 100 < 40 * Number(m.total)) s.passed = false;
+  }
+  const results = [], top = [];
+  for (const e of Object.values(exams)) {
+    const list = Object.entries(e.students).map(([id, s]) => ({ id, passed: s.passed, percent: Math.round(s.got * 1000 / s.total) / 10 }));
+    const passed = list.filter(s => s.passed).sort((a, b) => b.percent - a.percent);
+    results.push([className(e.cls), e.title, list.length, passed.length, list.length - passed.length]);
+    for (const s of passed) {
+      const place = 1 + passed.filter(p => p.percent > s.percent).length;
+      if (place <= 3) top.push([className(e.cls), e.title, place, nameOfStudent(s.id), s.percent + "%"]);
+    }
+  }
+  blocks.push(table("r_exams", [[t("class_id"), 3], [t("test"), 3], [t("students"), 1], [t("pass"), 1], [t("fail"), 1]], results));
+  blocks.push(table("r_top", [[t("class_id"), 2], [t("test"), 2], [t("position"), 1], [t("r_name"), 3], ["%", 1]], top));
+
+  // Staff. A working day is a day on which anyone checked in.
+  const people = x.users.filter(u => STAFF_ROLES.includes(u.role) && u.active !== false);
+  if (staffRows) {
+    const working = [...new Set(staffRows.map(r => r.date))];
+    blocks.push(table("r_staff", [[t("r_name"), 3], [t("r_role"), 2], [t("present"), 1], [t("late"), 1], [t("absent"), 1]], people.map(u => {
+      const mine = staffRows.filter(r => r.email === u.email);
+      return [userName(u), t(u.role), mine.length, mine.filter(r => isLate(r, x.links)).length, working.filter(d => d !== today() && !mine.some(r => r.date === d)).length];
+    })));
+  }
+  blocks.push(table("r_work", [[t("r_name"), 3], [t("class_id"), 3], [t("students"), 1], [t("r_days"), 1], [t("r_tests"), 1], [t("r_notes"), 1]],
+    people.filter(u => u.role === "teacher").map(u => {
+      const classes = [...new Set(x.links.filter(a => a.teacher_email === u.email).map(a => a.class_id))];
+      return [userName(u), classes.map(className).join("، "), enrolled.filter(s => classes.includes(s.class_id)).length,
+        new Set(attendance.filter(a => a.marked_by === u.email).map(a => a.date)).size,
+        new Set(marks.filter(m => m.marked_by === u.email).map(m => m.class_id + "|" + m.subject_id + "|" + m.title)).size,
+        comments.filter(c => c.created_by === u.email && inMonth(c.created_at)).length];
+    })));
+
+  // Money
+  const billed = invoices.filter(i => inMonth(i.month)), received = payments.filter(p => inMonth(p.paid_on));
+  const line = (label, value) => [t(label), value];
+  blocks.push({ type: "pairs", title: t("r_fees"), items: [line("billed", money(sum(billed))), line("collected", money(sum(billed, "paid"))), line("balance", money(sum(billed) - sum(billed, "paid")))] });
+  blocks.push(table("r_unpaid", [[t("r_name"), 3], [t("class_id"), 2], [t("balance"), 2]],
+    billed.filter(i => balance(i) > 0).map(i => [nameOfStudent(i.student_id), className((byStudent[i.student_id] || {}).class_id), money(balance(i))])));
+  blocks.push(table("r_received", [[t("r_name"), 3], [t("amount"), 2]],
+    [...new Set(received.map(p => p.received_by))].map(who => [nameOf(who), money(sum(received.filter(p => p.received_by === who)))])));
+  const gifts = donations.filter(d => !d.cancelled && inMonth(d.received_on)), spent = expenses.filter(e => !e.cancelled && inMonth(e.spent_on));
+  const grouped = (list, key) => [...new Set(list.map(r => r[key]))].map(k => [k, money(sum(list.filter(r => r[key] === k)))]);
+  blocks.push(table("r_donations", [[t("fund"), 3], [t("amount"), 2]], grouped(gifts, "fund").map(([k, v]) => [t("fund_" + k), v])));
+  blocks.push(table("r_expenses", [[t("category"), 3], [t("amount"), 2]], grouped(spent, "category").map(([k, v]) => [t("cat_" + k), v])));
+  const income = sum(received) + sum(gifts);
+  blocks.push({ type: "totals", items: [[t("r_income"), money(income)], [t("r_spent"), money(sum(spent))], [t("r_left2"), money(income - sum(spent))]] });
+
+  if (staffRows) blocks.push(table("r_times", [[t("r_date"), 2], [t("r_name"), 3], [t("inAt"), 2], [t("outAt"), 2]],
+      staffRows.map(r => [day(r.date), nameOf(r.email), timeOf(r.check_in), r.check_out ? timeOf(r.check_out) : t("noOut")])));
+
+  return { title: t("monthlyReport"), subtitle: monthName(month), blocks };
+}
+
+function monthlyCard() {
+  if (role !== "head" || guest) return null;
+  const input = h("input", { type: "month", value: view.reportMonth || lastMonth(), max: thisMonth(), ariaLabel: t("month"), dir: "ltr" });
+  input.onchange = () => { view.reportMonth = input.value; };
+  const make = pdfButton("makeReport", () => "report " + input.value, async () => {
+    const month = input.value || lastMonth(), doc = await monthlyDoc(month);
+    if (month === lastMonth()) try { localStorage.setItem(reportKey, month); } catch (e) {}
+    return doc;
+  }, "primary");
+  return card(t("monthlyReport"), h("p", { textContent: t("monthlyText") }), h("div", { className: "toolbar" }, input, make));
+}
+// Shown on the dashboard for the first ten days of a month, until the report has been made.
+function monthlyReminder() {
+  let done = "";
+  try { done = localStorage.getItem(reportKey) || ""; } catch (e) {}
+  return role === "head" && !guest && Number(today().slice(8)) <= 10 && done !== lastMonth()
+    ? card(t("monthlyReport"), h("p", { textContent: t("reportDue") }), btn(t("monthlyReport"), "primary", () => go("settings"), "download")) : null;
+}

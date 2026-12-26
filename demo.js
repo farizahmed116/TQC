@@ -19,7 +19,7 @@ const DEMO = {
 // Invented donation for guest mode.
 DEMO.donations = [{id:1,receipt_no:1,donor_name:"Sample Donor",donor_phone:"",amount:5000,fund:"zakat",purpose:"",method:"cash",ref_no:"",received_on:new Date().toISOString().slice(0,10),received_by:"head@example.com",cancelled:false,cancel_reason:""}];
 
-DEMO.expenses = []; DEMO.student_comments = [];
+DEMO.expenses = []; DEMO.staff_attendance = []; DEMO.student_comments = [];
 
 // Invented fees and attendance for guest mode.
 (() => {

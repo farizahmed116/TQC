@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.28.0";
+const APP_VERSION = "2.29.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -273,6 +273,8 @@ const VIEWS = {
     box.append(h("div", { className: "banner" }, h("h2", { textContent: t("salam") + (lang === "ur" ? "، " : ", ") + $("who").textContent }),
       h("p", { textContent: t(role) + "  •  " + new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) }),
       guest ? null : h("p", {}, h("bdi", { textContent: user.email }))));
+    const own = await staffCard();
+    if (own) box.append(own);
     if (role === "teacher") {
       const mine = x.links.filter(a => guest ? true : a.teacher_email === user.email.toLowerCase());
       box.append(await statCards([
@@ -293,6 +295,10 @@ const VIEWS = {
     // The accountant has no classes screen.
     if (role === "accountant" || isOfficer()) stats.querySelector(".classes").onclick = () => go("students");
     box.append(stats);
+    const due = monthlyReminder();
+    if (due) box.append(due);
+    const staffList = await staffToday(x);
+    if (staffList) box.append(staffList);
     const current = students.filter(s => s.active !== false);
     if (current.some(s => s.gender)) box.append(card(null, ["m", "f"].map(g => h("div", { className: "line" },
       h("span", { textContent: groupName(g) }), h("b", { textContent: current.filter(s => s.gender === g).length })))));
@@ -472,6 +478,8 @@ const VIEWS = {
         btn(t("shareApp"), "primary", shareApp), btn(t("logout"), "outline", logout)),
       card(t("updateCenter"), h("div", { className: "state" }, icon("refresh"), h("b", { textContent: t("version") + " " + APP_VERSION }),
         btn(t("checkUpdate"), "primary", async () => { if (await isCurrent()) toast(t("upToDate")); })))));
+    const monthly = monthlyCard();
+    if (monthly) box.append(monthly);
     const backup = backupCard();
     if (backup) box.append(backup);
   }

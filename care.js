@@ -132,7 +132,7 @@ function xlsx(sheets, rtl) {
 }
 
 const BACKUP_TABLES = [["allowed_users","email"],["classes","id"],["subjects","id"],["students","id"],["student_contacts","student_id"],["assignments","id"],["attendance","id"],["test_marks","id"],
-  ["class_fees","class_id"],["student_fees","student_id"],["fee_invoices","id"],["fee_payments","id"],["donations","id"],["expenses","id"],["student_comments","id"],["activity_log","id"]];
+  ["class_fees","class_id"],["student_fees","student_id"],["fee_invoices","id"],["fee_payments","id"],["donations","id"],["expenses","id"],["student_comments","id"],["activity_log","id"],["staff_attendance","id"]];
 const backupKey = "tqcBackup" + (CONFIG.code === "TQC" ? "" : "-" + CONFIG.code);
 function lastBackup() { try { return Number(localStorage.getItem(backupKey)) || 0; } catch (e) { return 0; } }
 
@@ -147,7 +147,7 @@ function saveFile(blob, name) {
 // Every table, read in full. If any one fails, nothing is saved: half a backup is worse than none.
 async function readAll() {
   if (practiceDirty()) clearPractice();  // a backup holds only what is really saved
-  const lists = await Promise.all(BACKUP_TABLES.map(([name, key]) => rows(name, key)));
+  const lists = await Promise.all(BACKUP_TABLES.map(([name, key]) => name === "staff_attendance" ? rows(name, key).catch(() => []) : rows(name, key)));  // absent until update_4.4.sql
   return Object.fromEntries(BACKUP_TABLES.map(([name], i) => [name, lists[i]]));
 }
 
@@ -172,6 +172,7 @@ function backupSheets(d) {
     sheet("expenses", ["date","category","paid_to","note","fund","method","account","amount","status"],
       d.expenses.map(e => [e.spent_on, t("cat_" + e.category), e.paid_to, e.note, fundLabel(e.fund), t(e.method), e.account, num(e.amount), e.cancelled ? t("stampCancelled") : ""])),
     sheet("comments", ["date","student_no","name","comment","outcome"], d.student_comments.map(c => [String(c.created_at).slice(0, 10), ...who(c.student_id), c.note, c.resolve_note])),
+    sheet("r_staff", ["date","email","inAt","outAt"], d.staff_attendance.map(a => [a.date, a.email, timeOf(a.check_in), a.check_out ? timeOf(a.check_out) : ""])),
     sheet("users", ["full_name","email","role_field","active"], d.allowed_users.map(u => [u.full_name, u.email, t(u.role), u.active ? t("active") : t("inactive")]))
   ];
 }

@@ -263,3 +263,4 @@ html[lang=ur] h2{font-size:26px}
 html.app[lang=ur] .tab{font-size:17px;line-height:1.7}
 html.app[lang=en] .tab{font-size:12px;padding-left:0;padding-right:0}
 html[lang=ur] .lang button[data-lang=ur]{font-size:19px}
+button.big{min-height:56px;padding:8px 36px;font-size:1.15em;font-weight:700}

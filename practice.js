@@ -38,8 +38,8 @@ function practiceData(mine) {
     const date = ago(back);
     if (date < month(1) + "-01" || back && new Date(date + "T12:00:00").getDay() === 0) continue;
     for (const s of students) {
-      const k = back + s.id * 3;
-      attendance.push({ id: attendance.length + 1, student_id: s.id, class_id: s.class_id, date, status: k % 13 === 0 ? "absent" : k % 9 === 0 ? "late" : "present", marked_by: s.class_id === 3 ? teacher : mine, marked_at: stamp(back) });
+      const k = back + s.id * 3, often = s.id === 3 && back % 6 === 0;
+      attendance.push({ id: attendance.length + 1, student_id: s.id, class_id: s.class_id, date, status: often || k % 13 === 0 ? "absent" : k % 9 === 0 ? "late" : "present", marked_by: s.class_id === 3 ? teacher : mine, marked_at: stamp(back) });
     }
   }
 
@@ -58,9 +58,9 @@ function practiceData(mine) {
     if (paid) fee_payments.push({ id: fee_payments.length + 1, receipt_no: "RCP-" + String(fee_payments.length + 1).padStart(5, "0"), invoice_id: id, amount: paid, paid_on: back ? month(1) + "-05" : ago(Math.min(now.getDate() - 1, s.id)), method: "cash", account: "", received_by: accounts, created_at: stamp(back ? 35 : 1) });
   }
 
-  const donations = [["حاجی عبدالکریم", 25000, "zakat", "cash", 20], ["محمد نعیم", 10000, "donation", "bank", 12], ["ایک خیر خواہ", 5000, "sadaqah", "cash", 6], ["شیخ امجد", 15000, "donation", "online", 2]]
+  const donations = [["حاجی عبدالکریم", 25000, "zakat", "cash", 20], ["محمد نعیم", 10000, "donation", "bank", 12], ["ایک خیر خواہ", 5000, "sadaqah", "cash", 6], ["شیخ امجد", 15000, "donation", "online", 2], ["حاجی عبدالکریم", 20000, "zakat", "cash", 45], ["محمد نعیم", 8000, "donation", "bank", 38]]
     .map(([donor_name, amount, fund, method, back], i) => ({ id: i + 1, receipt_no: i + 1, donor_name, donor_phone: "", amount, fund, purpose: "", method, ref_no: "", account: method === "cash" ? "" : "Practice account", received_on: ago(back), received_by: accounts, cancelled: false, cancel_reason: "", created_at: stamp(back) }));
-  const expenses = [["salary", 18000, "fees", "قاری بلال احمد", 24], ["electricity", 6200, "donation", "بجلی کا دفتر", 15], ["stationery", 2350, "fees", "کتاب گھر", 8], ["food", 4800, "zakat", "طلبہ کا کھانا", 3]]
+  const expenses = [["salary", 18000, "fees", "قاری بلال احمد", 24], ["electricity", 6200, "donation", "بجلی کا دفتر", 15], ["stationery", 2350, "fees", "کتاب گھر", 8], ["food", 4800, "zakat", "طلبہ کا کھانا", 3], ["salary", 18000, "fees", "قاری بلال احمد", 52], ["gas", 2100, "donation", "گیس کا دفتر", 39]]
     .map(([category, amount, fund, paid_to, back], i) => ({ id: i + 1, spent_on: ago(back), amount, category, fund, paid_to, note: "", method: "cash", account: "", created_by: accounts, cancelled: false, cancel_reason: "", created_at: stamp(back) }));
   const student_comments = [[3, "تین دن سے سبق یاد نہیں کر رہا، گھر پر توجہ دیں۔", false, ""], [6, "تلفظ میں بہت بہتری آئی ہے۔", false, ""], [1, "دیر سے آتا ہے۔", true, "والد سے بات ہو گئی"]]
     .map(([student_id, note, resolved, resolve_note], i) => ({ id: i + 1, student_id, note, created_by: mine, created_at: stamp(i + 1), resolved, resolve_note }));
@@ -71,7 +71,15 @@ function practiceData(mine) {
     { type: "tf", text: "پیش حرف کے اوپر آتا ہے۔", marks: 1, options: [], lines: 0 }] }];
   const activity_log = [[head, "INSERT", "students", { name: "خدیجہ" }, 5], [accounts, "INSERT", "donations", { donor_name: "شیخ امجد" }, 2], [head, "UPDATE", "students", { name: "عمر فاروق" }, 1]]
     .map(([user_email, action, table_name, new_data, back], i) => ({ id: i + 1, user_email, action, table_name, new_data, at: stamp(back) }));
-  return { allowed_users: users, classes, subjects, assignments, students, student_contacts, attendance, test_marks, class_fees, student_fees, fee_invoices, fee_payments, donations, expenses, student_comments, exam_papers, activity_log };
+  // Staff check-ins up to yesterday, so today's button is there to try.
+  const staff_attendance = [];
+  for (const date of [...new Set(attendance.map(a => a.date))].filter(d => d < ago(0))) for (const [i, email] of [mine, teacher, accounts, office].entries()) {
+    const k = Number(date.slice(8)) + i * 4;
+    if (k % 11 === 0) continue;
+    // Times are Pakistan time: around 8:00 to 13:00.
+    staff_attendance.push({ id: staff_attendance.length + 1, email, date, check_in: date + "T" + (k % 7 === 0 ? "03:25" : "02:55") + ":00Z", check_out: date + "T08:00:00Z" });
+  }
+  return { staff_attendance, allowed_users: users, classes, subjects, assignments, students, student_contacts, attendance, test_marks, class_fees, student_fees, fee_invoices, fee_payments, donations, expenses, student_comments, exam_papers, activity_log };
 }
 
 const PRACTICE_ROLES = ["head", "teacher", "admission_officer", "accountant"];
@@ -82,6 +90,7 @@ function practiceRole(next) {
 
 // A teacher only gets their own classes, as the database would give them.
 function practiceScope(name, list) {
+  if (name === "staff_attendance" && role !== "head") return list.filter(r => r.email === user.email.toLowerCase());
   if (role !== "teacher") return list;
   const mine = user.email.toLowerCase();
   const links = (practice.tables.assignments || []).filter(a => a.teacher_email === mine);
@@ -126,6 +135,7 @@ function practiceDefaults(name, row, all) {
     donations: { id, receipt_no: next("receipt_no"), received_on: date, received_by: by, cancelled: false, cancel_reason: "", created_at: now },
     expenses: { id, spent_on: date, created_by: by, cancelled: false, cancel_reason: "", created_at: now },
     exam_papers: { id, created_by: by, created_at: now },
+    staff_attendance: { id, email: by, date, check_in: now, check_out: null },
     student_comments: { id, created_by: by, created_at: now, resolved: false, resolve_note: "" }
   }[name] || {};
   // Numbers the database assigns are never taken from the form.
