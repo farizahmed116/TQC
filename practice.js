@@ -10,12 +10,68 @@ function showPractice(on) {
 }
 
 // Invented data to try each role on. It lives only in memory, and the signed-in account plays the teacher.
-function seedPractice() {
-  const mine = user.email.toLowerCase();
-  const copy = JSON.parse(JSON.stringify(DEMO).split("teacher@example.com").join(mine));
-  copy.students.forEach((s, i) => Object.assign(s, { status: "active", gender: i % 2 ? "f" : "m" }));
-  copy.student_contacts = []; copy.exam_papers = [];
-  practice.tables = copy;
+function seedPractice() { practice.tables = practiceData(user.email.toLowerCase()); }
+
+function practiceData(mine) {
+  const pad = n => String(n).padStart(2, "0"), iso = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const now = new Date(), ago = n => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+  const month = back => iso(new Date(now.getFullYear(), now.getMonth() - back, 1)).slice(0, 7);
+  const stamp = n => ago(n) + "T09:00:00";
+  const head = "head@practice.invalid", teacher = "teacher@practice.invalid", accounts = "accounts@practice.invalid", office = "office@practice.invalid";
+  const users = [[head, "حافظ محمد سلیم", "head"], [mine, "قاری حمزہ علی", "teacher"], [teacher, "قاری بلال احمد", "teacher"], [accounts, "محمد عمران", "accountant"], [office, "طاہر محمود", "admission_officer"]]
+    .map(([email, full_name, role]) => ({ email, full_name, role, active: true }));
+  const classes = ["نورانی قاعدہ", "ناظرہ قرآن", "حفظ قرآن"].map((name, i) => ({ id: i + 1, name, active: true }));
+  const subjects = [[1, "قاعدہ"], [1, "دعائیں"], [2, "تجوید"], [2, "اسلامیات"], [3, "حفظ"], [3, "تجوید"]]
+    .map(([class_id, name], i) => ({ id: i + 1, class_id, name, active: true }));
+  const assignments = [[mine, 1, 1, "08:00", "08:45"], [mine, 1, 2, "08:45", "09:30"], [mine, 2, 3, "10:00", "10:45"], [teacher, 2, 4, "08:00", "08:45"], [teacher, 3, 5, "09:00", "11:00"], [teacher, 3, 6, "11:00", "11:45"]]
+    .map(([teacher_email, class_id, subject_id, start_time, end_time], i) => ({ id: i + 1, teacher_email, class_id, subject_id, start_time, end_time }));
+
+  const students = [["محمد احمد", "عبدالرشید", "m", 1], ["عائشہ بی بی", "محمد اسلم", "f", 1], ["عبداللہ", "غلام رسول", "m", 1], ["فاطمہ نور", "شاہد اقبال", "f", 1],
+    ["حسن رضا", "محمد یوسف", "m", 2], ["مریم فاطمہ", "نذیر احمد", "f", 2], ["علی حیدر", "محمد اکرم", "m", 2],
+    ["زینب", "عبدالغفار", "f", 3], ["عمر فاروق", "محمد صدیق", "m", 3], ["خدیجہ", "رفیق احمد", "f", 3]]
+    .map(([name, father_name, gender, class_id], i) => ({ id: i + 1, student_no: "ST-" + String(i + 1).padStart(4, "0"), name, father_name, gender, class_id, admission_date: ago(100 - i * 6), created_at: stamp(100 - i * 6), status: "active", active: true }));
+  const student_contacts = students.map(s => ({ student_id: s.id, guardian_phone: "0300 0000000" }));
+
+  // Every day since the start of last month, except Sundays.
+  const attendance = [];
+  for (let back = 65; back >= 0; back--) {
+    const date = ago(back);
+    if (date < month(1) + "-01" || back && new Date(date + "T12:00:00").getDay() === 0) continue;
+    for (const s of students) {
+      const k = back + s.id * 3;
+      attendance.push({ id: attendance.length + 1, student_id: s.id, class_id: s.class_id, date, status: k % 13 === 0 ? "absent" : k % 9 === 0 ? "late" : "present", marked_by: s.class_id === 3 ? teacher : mine, marked_at: stamp(back) });
+    }
+  }
+
+  const test_marks = [];
+  for (const [title, total, back] of [["ماہانہ ٹیسٹ", 50, 40], ["سہ ماہی امتحان", 100, 10]])
+    for (const s of students) for (const sub of subjects.filter(x => x.class_id === s.class_id))
+      test_marks.push({ id: test_marks.length + 1, student_id: s.id, class_id: s.class_id, subject_id: sub.id, title, date: ago(back), total, obtained: Math.round(total * (96 - (s.id * 7 + sub.id * 5 + back) % 38) / 100), marked_by: mine });
+
+  const class_fees = [{ class_id: 1, admission_fee: 1000, tuition_fee: 1500 }, { class_id: 2, admission_fee: 1500, tuition_fee: 2000 }, { class_id: 3, admission_fee: 2000, tuition_fee: 2500 }];
+  const student_fees = [{ student_id: 4, admission: "full", admission_custom: 0, tuition: "half", tuition_custom: 0 }, { student_id: 10, admission: "free", admission_custom: 0, tuition: "free", tuition_custom: 0 }];
+  const fee_invoices = [], fee_payments = [];
+  for (const back of [1, 0]) for (const s of students.filter(x => x.id !== 10)) {
+    const amount = class_fees[s.class_id - 1].tuition_fee / (s.id === 4 ? 2 : 1), id = fee_invoices.length + 1;
+    const paid = back ? (s.id === 7 ? 0 : amount) : [amount, amount, 0, amount, 1000, 0, 0, amount, amount][s.id - 1];
+    fee_invoices.push({ id, invoice_no: "INV-" + String(id).padStart(5, "0"), student_id: s.id, month: month(back) + "-01", title: "", amount, paid, due_date: month(back) + "-10", created_by: accounts, created_at: month(back) + "-01T09:00:00" });
+    if (paid) fee_payments.push({ id: fee_payments.length + 1, receipt_no: "RCP-" + String(fee_payments.length + 1).padStart(5, "0"), invoice_id: id, amount: paid, paid_on: back ? month(1) + "-05" : ago(Math.min(now.getDate() - 1, s.id)), method: "cash", account: "", received_by: accounts, created_at: stamp(back ? 35 : 1) });
+  }
+
+  const donations = [["حاجی عبدالکریم", 25000, "zakat", "cash", 20], ["محمد نعیم", 10000, "donation", "bank", 12], ["ایک خیر خواہ", 5000, "sadaqah", "cash", 6], ["شیخ امجد", 15000, "donation", "online", 2]]
+    .map(([donor_name, amount, fund, method, back], i) => ({ id: i + 1, receipt_no: i + 1, donor_name, donor_phone: "", amount, fund, purpose: "", method, ref_no: "", account: method === "cash" ? "" : "Practice account", received_on: ago(back), received_by: accounts, cancelled: false, cancel_reason: "", created_at: stamp(back) }));
+  const expenses = [["salary", 18000, "fees", "قاری بلال احمد", 24], ["electricity", 6200, "donation", "بجلی کا دفتر", 15], ["stationery", 2350, "fees", "کتاب گھر", 8], ["food", 4800, "zakat", "طلبہ کا کھانا", 3]]
+    .map(([category, amount, fund, paid_to, back], i) => ({ id: i + 1, spent_on: ago(back), amount, category, fund, paid_to, note: "", method: "cash", account: "", created_by: accounts, cancelled: false, cancel_reason: "", created_at: stamp(back) }));
+  const student_comments = [[3, "تین دن سے سبق یاد نہیں کر رہا، گھر پر توجہ دیں۔", false, ""], [6, "تلفظ میں بہت بہتری آئی ہے۔", false, ""], [1, "دیر سے آتا ہے۔", true, "والد سے بات ہو گئی"]]
+    .map(([student_id, note, resolved, resolve_note], i) => ({ id: i + 1, student_id, note, created_by: mine, created_at: stamp(i + 1), resolved, resolve_note }));
+  const exam_papers = [{ id: 1, created_by: mine, class_id: 1, subject_id: 1, title: "ہفتہ وار ٹیسٹ", paper_time: "30 منٹ", created_at: stamp(1), questions: [
+    { type: "qa", text: "حروف تہجی کتنے ہیں؟", marks: 5, options: [], lines: 2 },
+    { type: "mcq", text: "حرکات کتنی ہیں؟", marks: 2, options: ["دو", "تین", "چار"], lines: 0 },
+    { type: "blank", text: "زبر کے نیچے والی حرکت کو ______ کہتے ہیں۔", marks: 2, options: [], lines: 0 },
+    { type: "tf", text: "پیش حرف کے اوپر آتا ہے۔", marks: 1, options: [], lines: 0 }] }];
+  const activity_log = [[head, "INSERT", "students", { name: "خدیجہ" }, 5], [accounts, "INSERT", "donations", { donor_name: "شیخ امجد" }, 2], [head, "UPDATE", "students", { name: "عمر فاروق" }, 1]]
+    .map(([user_email, action, table_name, new_data, back], i) => ({ id: i + 1, user_email, action, table_name, new_data, at: stamp(back) }));
+  return { allowed_users: users, classes, subjects, assignments, students, student_contacts, attendance, test_marks, class_fees, student_fees, fee_invoices, fee_payments, donations, expenses, student_comments, exam_papers, activity_log };
 }
 
 const PRACTICE_ROLES = ["head", "teacher", "admission_officer", "accountant"];

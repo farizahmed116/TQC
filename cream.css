@@ -1,4 +1,4 @@
-/* "Cream glass" look, TQC only (config.js adds the class). Screen only: PDFs and Darul Furqan are unchanged. */
+/* "Cream glass" look, for both schools (config.js adds the class). Screen only: PDFs are unchanged. */
 html.cream{--navy:#1f1c1a;--accent:#ffc98f;--bg:#f6f2ed;--gray:#ebe3da;--ink:#1f1c1a;--muted:#6d645c;--shadow:0 8px 20px #6b564321,inset 0 -3px 8px #efe7de;--dark:linear-gradient(#3a3633,#171514);--glass:#ffffffc2;background:var(--bg)}
 html.cream body,html.cream body.in,html.cream body:not(.in),html.cream.app body:not(.in){background:radial-gradient(circle at 0 58%,#b9d6f5aa 0,transparent 42%),radial-gradient(circle at 100% 72%,#ffc98faa 0,transparent 40%),var(--bg) fixed;min-height:100vh}
 

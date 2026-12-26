@@ -11,3 +11,6 @@ const CONFIG = {
   url: "https://frgwjtpiqoqrpglmdukk.supabase.co",
   key: "sb_publishable_QVYspGZ7M_uBcDsR1_FilQ_G6Ut0bDI"
 };
+// The same "cream glass" look as TQC (cream.css).
+document.documentElement.classList.add("cream");
+document.querySelector("meta[name=theme-color]").content = "#f6f2ed";
