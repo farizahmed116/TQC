@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.33.0";
+const APP_VERSION = "2.34.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -273,6 +273,8 @@ const VIEWS = {
     box.append(h("div", { className: "banner" }, h("h2", { textContent: t("salam") + (lang === "ur" ? "، " : ", ") + $("who").textContent }),
       h("p", { textContent: t(role) + "  •  " + new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) }),
       guest ? null : h("p", {}, h("bdi", { textContent: user.email }))));
+    const notice = await messageNotice();
+    if (notice) box.append(notice);
     const own = await staffCard();
     if (own) box.append(own);
     if (role === "teacher") {

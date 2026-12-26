@@ -132,7 +132,7 @@ function xlsx(sheets, rtl) {
 }
 
 const BACKUP_TABLES = [["allowed_users","email"],["classes","id"],["subjects","id"],["students","id"],["student_contacts","student_id"],["assignments","id"],["attendance","id"],["test_marks","id"],
-  ["class_fees","class_id"],["student_fees","student_id"],["fee_invoices","id"],["fee_payments","id"],["donations","id"],["expenses","id"],["student_comments","id"],["activity_log","id"],["staff_attendance","id"],["staff_holidays","date"]];
+  ["class_fees","class_id"],["student_fees","student_id"],["fee_invoices","id"],["fee_payments","id"],["donations","id"],["expenses","id"],["student_comments","id"],["activity_log","id"],["staff_attendance","id"],["staff_holidays","date"],["messages","id"],["staff_salaries","email"],["salary_payments","id"]];
 const backupKey = "tqcBackup" + (CONFIG.code === "TQC" ? "" : "-" + CONFIG.code);
 function lastBackup() { try { return Number(localStorage.getItem(backupKey)) || 0; } catch (e) { return 0; } }
 
@@ -147,7 +147,7 @@ function saveFile(blob, name) {
 // Every table, read in full. If any one fails, nothing is saved: half a backup is worse than none.
 async function readAll() {
   if (practiceDirty()) clearPractice();  // a backup holds only what is really saved
-  const lists = await Promise.all(BACKUP_TABLES.map(([name, key]) => name.startsWith("staff_") ? rows(name, key).catch(() => []) : rows(name, key)));  // absent until update_4.4.sql
+  const lists = await Promise.all(BACKUP_TABLES.map(([name, key]) => /^(staff_|messages|salary_)/.test(name) ? rows(name, key).catch(() => []) : rows(name, key)));  // absent until update_4.4.sql
   return Object.fromEntries(BACKUP_TABLES.map(([name], i) => [name, lists[i]]));
 }
 
@@ -174,6 +174,8 @@ function backupSheets(d) {
     sheet("comments", ["date","student_no","name","comment","outcome"], d.student_comments.map(c => [String(c.created_at).slice(0, 10), ...who(c.student_id), c.note, c.resolve_note])),
     sheet("r_staff", ["date","email","inAt","outAt","status","reason"], d.staff_attendance.map(a => [a.date, a.email, a.check_in ? timeOf(a.check_in) : "", a.check_out ? timeOf(a.check_out) : "", dayState(a) ? t(dayState(a)) : "", a.reason || ""])),
     sheet("r_holidays", ["date","description"], d.staff_holidays.map(a => [a.date, a.title])),
+    sheet("salary", ["month","name","monthlySalary","netPay","status"], d.salary_payments.map(p => [String(p.month).slice(0, 7), p.name, num(p.base), num(p.net), p.cancelled ? t("stampCancelled") : t("salaryPaid")])),
+    sheet("messages", ["date","fromName","toName","comment"], d.messages.map(m => [String(m.created_at).slice(0, 10), m.from_email, m.to_email || t("headAdminName"), m.body])),
     sheet("users", ["full_name","email","role_field","active"], d.allowed_users.map(u => [u.full_name, u.email, t(u.role), u.active ? t("active") : t("inactive")]))
   ];
 }

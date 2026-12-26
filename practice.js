@@ -79,7 +79,11 @@ function practiceData(mine) {
     // Times are Pakistan time: around 8:00 to 13:00.
     staff_attendance.push({ id: staff_attendance.length + 1, email, date, check_in: date + "T" + (k % 7 === 0 ? "03:25" : "02:55") + ":00Z", check_out: date + "T08:00:00Z" });
   }
-  return { staff_attendance, staff_holidays: [], allowed_users: users, classes, subjects, assignments, students, student_contacts, attendance, test_marks, class_fees, student_fees, fee_invoices, fee_payments, donations, expenses, student_comments, exam_papers, activity_log };
+  const staff_salaries = [[mine, 20000], [teacher, 18000], [accounts, 25000], [office, 16000]].map(([email, amount]) => ({ email, amount }));
+  const salary_payments = [];
+  const messages = [{ id: 1, from_email: head, to_email: mine, body: "کل صبح 9 بجے تمام اساتذہ کی میٹنگ ہے۔", created_at: stamp(1), read_at: null },
+    { id: 2, from_email: teacher, to_email: "", body: "مجھے پرسوں کی رخصت چاہیے۔", created_at: stamp(0), read_at: null }];
+  return { staff_salaries, salary_payments, messages, staff_attendance, staff_holidays: [], allowed_users: users, classes, subjects, assignments, students, student_contacts, attendance, test_marks, class_fees, student_fees, fee_invoices, fee_payments, donations, expenses, student_comments, exam_papers, activity_log };
 }
 
 const PRACTICE_ROLES = ["head", "teacher", "admission_officer", "accountant"];
@@ -90,6 +94,7 @@ function practiceRole(next) {
 
 // A teacher only gets their own classes, as the database would give them.
 function practiceScope(name, list) {
+  if (name === "messages" && role !== "head") return list.filter(m => m.to_email === user.email.toLowerCase() || m.to_email === "" && m.from_email === user.email.toLowerCase());
   if (name === "staff_attendance" && role !== "head") return list.filter(r => r.email === user.email.toLowerCase());
   if (role !== "teacher") return list;
   const mine = user.email.toLowerCase();
@@ -136,7 +141,9 @@ function practiceDefaults(name, row, all) {
     expenses: { id, spent_on: date, created_by: by, cancelled: false, cancel_reason: "", created_at: now },
     exam_papers: { id, created_by: by, created_at: now },
     staff_attendance: { id, email: by, date, check_in: now, check_out: null, status: "", reason: "", set_by: "" },
-    student_comments: { id, created_by: by, created_at: now, resolved: false, resolve_note: "" }
+    student_comments: { id, created_by: by, created_at: now, resolved: false, resolve_note: "" },
+    messages: { id, created_at: now, read_at: null },
+    salary_payments: { id, paid_by: by, paid_at: now, cancelled: false }
   }[name] || {};
   // Numbers the database assigns are never taken from the form.
   const forced = {}; for (const k of ["student_no", "invoice_no", "receipt_no", "paid"]) if (k in filled) forced[k] = filled[k];
@@ -172,6 +179,14 @@ function practiceTable(name, real) {
       out = list.filter(match);
       if (name === "fee_invoices" && (await load("fee_payments")).some(p => out.some(i => i.id === p.invoice_id))) return { data: null, error: { message: "has payments" } };
       practice.tables[name] = list.filter(r => !out.includes(r));
+    }
+    // The database writes a salary's expense itself.
+    if (name === "salary_payments" && q.op === "insert") for (const r of list.slice(-q.values.length)) {
+      r.net = Number(r.base) + Number(r.bonus) - Number(r.deduction) - Number(r.advance);
+      r.name = (practice.tables.allowed_users.find(u => u.email === r.email) || {}).full_name || r.email;
+      const spent = await load("expenses"), row = practiceDefaults("expenses", { amount: r.net, category: "salary", fund: r.fund, paid_to: r.name, note: r.month.slice(0, 7), method: r.method, account: r.account }, spent);
+      spent.push(row); r.expense_id = row.id;
+      const made = out.find(o => o.id === r.id); if (made) Object.assign(made, r);
     }
     if (name === "students" && q.op !== "delete") for (const r of out) r.active = !r.status || r.status === "active";
     if (name === "fee_payments" && q.op !== "select") await resum(out.map(p => p.invoice_id));
