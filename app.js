@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.37.0";
+const APP_VERSION = "2.38.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -199,12 +199,14 @@ function pageTitle() {
 
 function drawNav() {
   if (!role) { $("nav").replaceChildren(); $("tabs").replaceChildren(); return; }
-  const item = (page, cls) => h("button", { type: "button", className: cls + (view.page === page ? " on" : ""), onclick: () => go(page) },
-    icon(page), h("span", { textContent: t(page === "home" ? "dashboard" : page) }));
+  const tag = (b, page) => { b.dataset.page = page; return b; };
+  const item = (page, cls) => tag(h("button", { type: "button", className: cls + (view.page === page ? " on" : ""), onclick: () => go(page) },
+    icon(page), h("span", { textContent: t(page === "home" ? "dashboard" : page) })), page);
   $("nav").replaceChildren(...["home", ...PAGES[role]].map(p => item(p, "navItem")));
   const main = ["home", ...(role === "head" ? ["students","attendance","fees"] : PAGES[role].filter(p => p !== "settings").slice(0, 3))];
-  $("tabs").replaceChildren(...main.map(p => item(p, "tab")), h("button", { type: "button", className: "tab", onclick: () => menu(true) }, icon("more"), h("span", { textContent: t("more") })));
+  $("tabs").replaceChildren(...main.map(p => item(p, "tab")), tag(h("button", { type: "button", className: "tab", onclick: () => menu(true) }, icon("more"), h("span", { textContent: t("more") })), "more"));
   $("pageTitle").textContent = pageTitle();
+  paintUnread();
 }
 
 async function draw(fresh) {
@@ -216,7 +218,7 @@ async function draw(fresh) {
   } catch (e) {
     box.replaceChildren(card(null, emptyState("refresh", t("dbUpdate"), btn(t("retry"), "outline", () => draw(true)))));
   }
-  if (turn === drawing) $("view").replaceChildren(box);
+  if (turn === drawing) { $("view").replaceChildren(box); countUnread(); }
 }
 
 function logLine(r) {

@@ -277,3 +277,11 @@ html[lang=ur] .lang button:not([data-lang]){font-family:"Jameel Noori Nastaleeq"
 /* Fingerprint / face lock screen */
 #lockScreen{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#f6f2ed;color:var(--ink,#222)}
 #lockScreen img{max-width:60vw;max-height:140px;object-fit:contain}
+
+/* New messages: a clear card on the dashboard and a red number on the menu */
+[data-page]{position:relative}
+.dot{position:absolute;top:0;inset-inline-end:14%;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#c60000;color:#fff;font:700 12px/20px Inter,system-ui,sans-serif;text-align:center}
+.newMail{border:2px solid #c60000 !important}
+.newMail h2{display:flex;align-items:center;gap:8px;color:#c60000}
+html[lang] .newMail .preview{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin-bottom:8px;padding:8px 12px;border:0;border-radius:12px;background:#c600000f;color:inherit;text-align:start}
+.newMail .preview span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

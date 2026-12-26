@@ -1,6 +1,6 @@
 // Messages between the Head Admin and staff, and salaries for the Head Admin and Accountant (update_4.6.sql).
-Object.assign(TEXT.ur, { messages: "پیغامات", newMessage: "نیا پیغام", sendTo: "کس کو", allStaff: "سب عملہ", allTeachers: "تمام اساتذہ", toHead: "ہیڈ ایڈمن کو", headAdminName: "ہیڈ ایڈمن", messageText: "پیغام لکھیں", send: "بھیجیں", sent: "پیغام بھیج دیا", needMessage: "پیغام لکھیں۔", reply: "جواب دیں", readDone: "پڑھ لیا", notRead: "ابھی نہیں پڑھا", newBadge: "نیا", unreadCount: "نئے پیغام", fromName: "از", toName: "بنام", salary: "تنخواہ", monthlySalary: "ماہانہ تنخواہ", saveSalary: "تنخواہ محفوظ کریں", noSalary: "ابھی کسی کی تنخواہ درج نہیں۔ ہیڈ ایڈمن پہلے تنخواہ لکھے۔", bonus: "اضافہ / بونس", deduction: "کٹوتی", advance: "پہلے دی ہوئی ایڈوانس", netPay: "ادا کرنے کی رقم", paySalary: "تنخواہ ادا کریں", payConfirm: "یہ رقم ادا شدہ درج ہو کر اخراجات میں چلی جائے گی۔", salaryPaid: "ادا شدہ", notPaid: "ابھی ادا نہیں", slip: "تنخواہ سلپ", sheet: "تنخواہ شیٹ PDF", salaryNote: "نوٹ", paidOn: "ادائیگی کی تاریخ", nothingToPay: "ادا کرنے کی رقم صفر سے زیادہ ہونی چاہیے۔", attendanceMonth: "حاضری / رخصت / غیر حاضری", advanceHint: "ایڈوانس دیتے وقت اسے اخراجات میں بھی درج کریں۔", receiverSignature: "وصول کرنے والے کے دستخط" });
-Object.assign(TEXT.en, { messages: "Messages", newMessage: "New message", sendTo: "To", allStaff: "All staff", allTeachers: "All teachers", toHead: "To the Head Admin", headAdminName: "Head Admin", messageText: "Write your message", send: "Send", sent: "Message sent", needMessage: "Write a message.", reply: "Reply", readDone: "Read", notRead: "Not read yet", newBadge: "New", unreadCount: "New messages", fromName: "From", toName: "To", salary: "Salary", monthlySalary: "Monthly salary", saveSalary: "Save salary", noSalary: "No salaries entered yet. The Head Admin enters them first.", bonus: "Bonus / addition", deduction: "Deduction", advance: "Advance already given", netPay: "Amount to pay", paySalary: "Pay salary", payConfirm: "This is recorded as paid and added to expenses.", salaryPaid: "Paid", notPaid: "Not paid yet", slip: "Salary slip", sheet: "Salary sheet PDF", salaryNote: "Note", paidOn: "Paid on", nothingToPay: "The amount to pay must be above zero.", attendanceMonth: "Present / leave / absent", advanceHint: "Record an advance in expenses when you give it.", receiverSignature: "Receiver's signature" });
+Object.assign(TEXT.ur, { messages: "پیغامات", newMessage: "نیا پیغام", sendTo: "کس کو", allStaff: "سب عملہ", allTeachers: "تمام اساتذہ", toHead: "ہیڈ ایڈمن کو", headAdminName: "ہیڈ ایڈمن", messageText: "پیغام لکھیں", send: "بھیجیں", sent: "پیغام بھیج دیا", needMessage: "پیغام لکھیں۔", reply: "جواب دیں", readDone: "پڑھ لیا", notRead: "ابھی نہیں پڑھا", newBadge: "نیا", unreadCount: "نئے پیغام", readMessages: "پیغام پڑھیں", fromName: "از", toName: "بنام", salary: "تنخواہ", monthlySalary: "ماہانہ تنخواہ", saveSalary: "تنخواہ محفوظ کریں", noSalary: "ابھی کسی کی تنخواہ درج نہیں۔ ہیڈ ایڈمن پہلے تنخواہ لکھے۔", bonus: "اضافہ / بونس", deduction: "کٹوتی", advance: "پہلے دی ہوئی ایڈوانس", netPay: "ادا کرنے کی رقم", paySalary: "تنخواہ ادا کریں", payConfirm: "یہ رقم ادا شدہ درج ہو کر اخراجات میں چلی جائے گی۔", salaryPaid: "ادا شدہ", notPaid: "ابھی ادا نہیں", slip: "تنخواہ سلپ", sheet: "تنخواہ شیٹ PDF", salaryNote: "نوٹ", paidOn: "ادائیگی کی تاریخ", nothingToPay: "ادا کرنے کی رقم صفر سے زیادہ ہونی چاہیے۔", attendanceMonth: "حاضری / رخصت / غیر حاضری", advanceHint: "ایڈوانس دیتے وقت اسے اخراجات میں بھی درج کریں۔", receiverSignature: "وصول کرنے والے کے دستخط" });
+Object.assign(TEXT.en, { messages: "Messages", newMessage: "New message", sendTo: "To", allStaff: "All staff", allTeachers: "All teachers", toHead: "To the Head Admin", headAdminName: "Head Admin", messageText: "Write your message", send: "Send", sent: "Message sent", needMessage: "Write a message.", reply: "Reply", readDone: "Read", notRead: "Not read yet", newBadge: "New", unreadCount: "New messages", readMessages: "Read messages", fromName: "From", toName: "To", salary: "Salary", monthlySalary: "Monthly salary", saveSalary: "Save salary", noSalary: "No salaries entered yet. The Head Admin enters them first.", bonus: "Bonus / addition", deduction: "Deduction", advance: "Advance already given", netPay: "Amount to pay", paySalary: "Pay salary", payConfirm: "This is recorded as paid and added to expenses.", salaryPaid: "Paid", notPaid: "Not paid yet", slip: "Salary slip", sheet: "Salary sheet PDF", salaryNote: "Note", paidOn: "Paid on", nothingToPay: "The amount to pay must be above zero.", attendanceMonth: "Present / leave / absent", advanceHint: "Record an advance in expenses when you give it.", receiverSignature: "Receiver's signature" });
 ICONS.messages = "M3 5h18v14H3zM3 6l9 7 9-7";
 ICONS.salary = "M3 7h18v12H3zM3 7l3-3h12l3 3M16 13h.01";
 PAGES.head.splice(PAGES.head.indexOf("fees") + 1, 0, "salary");
@@ -12,13 +12,36 @@ const myMail = () => user.email.toLowerCase();
 const incoming = m => role === "head" ? m.to_email === "" : m.to_email === myMail();
 const messageRows = () => rows("messages", "id", false, {}, 100);
 
-// A card on every dashboard when something new has arrived.
+// The red number on "Messages" and on "More" (where Messages sits on a phone).
+let unread = 0;
+function paintUnread() {
+  for (const b of document.querySelectorAll("[data-page=messages], [data-page=more]")) {
+    const old = b.querySelector(".dot");
+    if (old) old.remove();
+    if (unread && role) b.append(h("b", { className: "dot", textContent: unread > 9 ? "9+" : unread }));
+  }
+}
+async function countUnread() {
+  let n = 0;
+  if (role && !guest) try { n = (await messageRows()).filter(m => incoming(m) && !m.read_at).length; } catch (e) {}
+  unread = n; paintUnread();
+}
+
+// A card at the top of every dashboard that shows who wrote and what they wrote.
 async function messageNotice() {
   if (guest) return null;
   let list;
   try { list = await messageRows(); } catch (e) { return null; }  // until update_4.6.sql has run
-  const fresh = list.filter(m => incoming(m) && !m.read_at).length;
-  return fresh ? card(t("unreadCount") + ": " + fresh, btn(t("messages"), "primary", () => go("messages"))) : null;
+  const fresh = list.filter(m => incoming(m) && !m.read_at);
+  if (!fresh.length) return null;
+  if (role === "head") await loadStaff();
+  const box = card(null,
+    h("h2", {}, icon("messages"), h("span", { textContent: t("unreadCount") + ": " + fresh.length })),
+    fresh.slice(0, 2).map(m => h("button", { type: "button", className: "preview", onclick: () => go("messages") },
+      h("b", { textContent: role === "head" ? nameOf(m.from_email) : t("headAdminName") }), h("span", { textContent: m.body, dir: "auto" }))),
+    btn(t("readMessages"), "primary", () => go("messages")));
+  box.classList.add("newMail");
+  return box;
 }
 
 async function messagesView(box) {
@@ -63,6 +86,7 @@ async function messagesView(box) {
 
   // Opening the page is reading what has arrived.
   for (const m of list.filter(m => incoming(m) && !m.read_at)) await client.from("messages").update({ read_at: new Date().toISOString() }).eq("id", m.id);
+  countUnread();
 }
 VIEWS.messages = messagesView;
 
