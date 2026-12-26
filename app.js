@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.36.0";
+const APP_VERSION = "2.37.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -761,6 +761,10 @@ function show(name) {
   menu(false);
 }
 
+// GitHub Pages lets the phone keep the start page for a while, so after an update the app could open the old
+// copy and ask to update again. Fetching it with "reload" replaces the kept copy.
+const freshen = () => fetch(location.pathname, { cache: "reload" }).then(r => r.text()).catch(() => {});
+
 async function isCurrent() {
   try {
     const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
@@ -839,7 +843,9 @@ $("menuBtn").onclick = () => menu(!$("app").classList.contains("open"));
 $("scrim").onclick = () => menu(false);
 document.addEventListener("keydown", e => { if (e.key === "Escape") menu(false); });
 // Reload past the cache, keeping what Google sign-in put in the address.
-$("updateBtn").onclick = () => {
+$("updateBtn").onclick = async () => {
+  $("updateBtn").disabled = true;
+  await freshen();
   const p = new URLSearchParams(location.search);
   p.set("v", latest); p.set("t", Date.now());
   location.replace(location.pathname + "?" + p + location.hash);
@@ -871,4 +877,5 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) rech
 setInterval(recheck, 5 * 60 * 1000);
 
 render();
+freshen();
 start();
