@@ -49,7 +49,7 @@
 
 ## 2.21.0 — version 4 features (both schools, `CONFIG.v4`)
 - Role `admission_officer`: students and parent numbers, final results; no money, attendance or users. The database raises the admission fee invoice for their new students.
-- `staff.js`: staff check in / check out (`staff_attendance`, update_4.4.sql) and the monthly report PDF.
+- `staff.js`: staff check in / check out (`staff_attendance`, update_4.4.sql), Head Admin leave/holidays (update_4.5.sql) and the monthly report PDF.
 - `exam.js`: teachers' test papers, saved in `exam_papers` for 7 days.
 - Teachers download a class result of their own subjects; final result per student has total, %, grade, position, pass/fail.
 - Database: run `update_4.0.sql` once in each school's Supabase.

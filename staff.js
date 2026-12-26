@@ -5,6 +5,12 @@ Object.assign(TEXT.en, { myAttendance: "My attendance", checkIn: "Check in", che
 Object.assign(TEXT.ur, { whichReport: "کون سی رپورٹ", fullReport: "مکمل رپورٹ", part_students: "طلبہ اور داخلے", part_att: "طلبہ کی حاضری اور غیر حاضری", part_exams: "امتحان کے نتائج", part_staff: "اساتذہ اور عملے کی حاضری", part_work: "اساتذہ کا کام", part_fees: "فیس", part_money: "ڈونیشن اور اخراجات" });
 Object.assign(TEXT.en, { whichReport: "Which report", fullReport: "Full report", part_students: "Students and admissions", part_att: "Student attendance and absence", part_exams: "Exam results", part_staff: "Teacher and staff attendance", part_work: "Teachers' work", part_fees: "Fees", part_money: "Donations and expenses" });
 
+Object.assign(TEXT.ur, { staffday: "عملے کی حاضری درست کریں", fixStaff: "حاضری درست کریں / چھٹی", person: "استاد / عملہ", newMark: "حاضری", leave: "رخصت پر", autoMark: "بٹن کے مطابق", leaveReason: "وجہ (رخصت کے لیے لازمی)", needLeaveReason: "رخصت کی وجہ لکھیں۔", holidays: "مدرسے کی چھٹیاں", holidayName: "چھٹی کا نام (مثلاً عید)", addHoliday: "چھٹی لگائیں", holiday: "مدرسے کی چھٹی", monthDays: "اس مہینے کا ریکارڈ", changedBy: "تبدیلی کرنے والا", r_leave: "رخصت", r_changes: "ہیڈ کی تبدیلیاں", r_holidays: "مدرسے کی چھٹیاں", todayIs: "آج" });
+Object.assign(TEXT.en, { staffday: "Correct staff attendance", fixStaff: "Correct attendance / holidays", person: "Teacher / staff", newMark: "Attendance", leave: "On leave", autoMark: "As pressed", leaveReason: "Reason (required for leave)", needLeaveReason: "Enter the reason for the leave.", holidays: "School holidays", holidayName: "Holiday name (e.g. Eid)", addHoliday: "Add holiday", holiday: "School holiday", monthDays: "This month's record", changedBy: "Changed by", r_leave: "Leave", r_changes: "Changes by the Head Admin", r_holidays: "School holidays", todayIs: "Today" });
+
+// What a day counts as: the Head Admin's mark wins over the button.
+const dayState = r => !r ? "" : r.status || (r.check_in ? "present" : "");
+const holidayRows = () => rows("staff_holidays", "date").catch(() => []);  // absent until update_4.5.sql
 const STAFF_ROLES = ["teacher", "accountant", "admission_officer"];
 const karachi = (iso, options) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "Asia/Karachi", ...options });
 const timeOf = iso => iso ? ltr(karachi(iso, { hour: "numeric", minute: "2-digit" })) : "—";
@@ -12,7 +18,7 @@ const minutesOf = v => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
 // Late: a teacher who checks in more than 10 minutes after their first class starts.
 function isLate(row, links) {
   const starts = links.filter(a => a.teacher_email === row.email && a.start_time).map(a => minutesOf(String(a.start_time)));
-  return starts.length > 0 && minutesOf(karachi(row.check_in, { hour12: false, hour: "2-digit", minute: "2-digit" })) > Math.min(...starts) + 10;
+  return starts.length > 0 && !!row.check_in && dayState(row) === "present" && minutesOf(karachi(row.check_in, { hour12: false, hour: "2-digit", minute: "2-digit" })) > Math.min(...starts) + 10;
 }
 
 // The signed-in person's own button: check in, then check out, then nothing until tomorrow.
@@ -34,14 +40,20 @@ async function staffCard() {
     if (label === "checkOut" && !await ask(t("checkOut"), t("checkOutAsk"), t("checkOut"))) return;
     press(b, work);
   }, "check");
-  const action = !now ? button("checkIn", "primary", () => client.from("staff_attendance").insert({ email: me, date: today(), check_in: new Date().toISOString() }))
+  const holiday = (await holidayRows()).find(d => d.date === today());
+  // A day the Head Admin has marked, or a holiday, needs no button.
+  const marked = now && (now.status || !now.check_in) && dayState(now);
+  const action = marked ? h("p", {}, h("b", { textContent: t("todayIs") + ": " + t(marked) }))
+    : !now && holiday ? h("p", {}, h("b", { textContent: t("holiday") + " — " + holiday.title }))
+    : !now || !now.check_in ? button("checkIn", "primary", () => now ? client.from("staff_attendance").update({ check_in: new Date().toISOString() }).eq("id", now.id)
+      : client.from("staff_attendance").insert({ email: me, date: today(), check_in: new Date().toISOString() }))
     : !now.check_out ? button("checkOut", "navy", () => client.from("staff_attendance").update({ check_out: new Date().toISOString() }).eq("id", now.id))
     : h("p", {}, h("b", { textContent: t("dayDone") }));
   // Staff see only the month and how many days they have; the times are for the Head Admin.
   return card(t("myAttendance"),
-    now ? null : h("p", { textContent: t("notIn") }),
+    now || holiday ? null : h("p", { textContent: t("notIn") }),
     h("div", { className: "actions" }, action),
-    h("div", { className: "line" }, h("span", { textContent: monthName(thisMonth()) }), h("b", { textContent: t("presentDays") + ": " + mine.length })));
+    h("div", { className: "line" }, h("span", { textContent: monthName(thisMonth()) }), h("b", { textContent: t("presentDays") + ": " + mine.filter(r => dayState(r) === "present").length })));
 }
 
 // The Head Admin's read-only list for today.
@@ -51,17 +63,75 @@ async function staffToday(x) {
   try { list = await rows("staff_attendance", "id", true, { eq: { date: today() } }); } catch (e) { return null; }
   const people = x.users.filter(u => STAFF_ROLES.includes(u.role) && u.active !== false);
   if (!people.length) return null;
-  return card(t("staffToday"), people.map(u => {
-    const r = list.find(a => a.email === u.email);
-    const value = !r ? t("notIn") : [t("inAt") + ": " + timeOf(r.check_in), r.check_out ? t("outAt") + ": " + timeOf(r.check_out) : "", isLate(r, x.links) ? t("late") : ""].filter(Boolean).join("  •  ");
+  const holiday = (await holidayRows()).find(d => d.date === today());
+  return card(t("staffToday"), holiday ? h("p", {}, h("b", { textContent: t("holiday") + " — " + holiday.title })) : null, people.map(u => {
+    const r = list.find(a => a.email === u.email), state = dayState(r);
+    const value = state === "leave" || state === "absent" ? t(state) : !state ? t("notIn")
+      : [r.check_in ? t("inAt") + ": " + timeOf(r.check_in) : t("present"), r.check_out ? t("outAt") + ": " + timeOf(r.check_out) : "", isLate(r, x.links) ? t("late") : ""].filter(Boolean).join("  •  ");
     return h("div", { className: "line" }, h("b", { textContent: userName(u), dir: "auto" }), h("span", { textContent: value }));
-  }));
+  }), h("div", { className: "actions" }, btn(t("fixStaff"), "outline", () => go("staffday"))));
 }
+
+// The Head Admin's screen for leave, a missed check-in and school holidays.
+async function staffDayView(box) {
+  if (role !== "head" || guest) return go("home");
+  const x = await lookups(), people = x.users.filter(u => STAFF_ROLES.includes(u.role) && u.active !== false);
+  const date = view.date && view.date <= today() ? view.date : today();
+  const person = people.find(u => u.email === view.email) || people[0];
+  let list, holidays;
+  try { list = await rows("staff_attendance", "date", true, { gte: { date: date.slice(0, 7) + "-01" }, lte: { date: monthEnd(date.slice(0, 7)) } }); holidays = await rows("staff_holidays", "date"); }
+  catch (e) { return box.append(card(null, emptyState("refresh", t("dbUpdate")))); }
+  const stay = more => go("staffday", { date, email: person && person.email, ...more });
+  const me = user.email.toLowerCase();
+  const input = (type, value, label, props = {}) => h("input", { type, value, ariaLabel: label, dir: "auto", ...props });
+  const field = (label, el) => h("label", { className: "field" }, h("span", { textContent: label }), el);
+  if (person) {
+    const row = list.find(r => r.email === person.email && r.date === date);
+    const when = input("date", date, t("date"), { max: today(), dir: "ltr" });
+    when.onchange = () => stay({ date: when.value });
+    const reason = input("text", row ? row.reason || "" : "", t("leaveReason")), error = h("p", { className: "error", role: "alert" });
+    const current = row ? row.status || "" : "";
+    const mark = status => async () => {
+      if (status === "leave" && !reason.value.trim()) return error.textContent = t("needLeaveReason");
+      const values = { status, reason: reason.value.trim(), set_by: me };
+      const q = client.from("staff_attendance");
+      const { error: failed } = await (row ? q.update(values).eq("id", row.id) : q.insert({ email: person.email, date, check_in: null, ...values }));
+      if (failed) return error.textContent = t("dbUpdate");
+      toast(t("saved")); draw();
+    };
+    box.append(card(null, h("div", { className: "filters stack" }, chooser(person.email, t("person"), people.map(u => [u.email, userName(u)]), v => stay({ email: v }))),
+      h("div", { className: "fields" }, field(t("date"), when), field(t("leaveReason"), reason)), error,
+      h("p", {}, h("small", { textContent: t("newMark") })),
+      h("div", { className: "chips" }, [["present", "present"], ["leave", "leave"], ["absent", "absent"], ["", "autoMark"]].map(([status, label]) => {
+        const b = h("button", { type: "button", className: "chip", textContent: t(label), onclick: mark(status) });
+        b.setAttribute("aria-pressed", current === status);
+        return b;
+      }))));
+    const mine = list.filter(r => r.email === person.email && dayState(r)).reverse();
+    box.append(card(t("monthDays"), mine.length ? mine.map(r => h("div", { className: "line" },
+      h("b", { textContent: day(r.date) }), h("span", { textContent: [t(dayState(r)), r.reason].filter(Boolean).join(" — ") }))) : emptyState("log", t("empty"))));
+  }
+  const holidayDate = input("date", date, t("date"), { dir: "ltr" }), title = input("text", "", t("holidayName")), problem = h("p", { className: "error", role: "alert" });
+  const add = btn(t("addHoliday"), "primary", async () => {
+    if (!holidayDate.value || !title.value.trim()) return problem.textContent = t("holidayName");
+    const { error: failed } = await client.from("staff_holidays").insert({ date: holidayDate.value, title: title.value.trim(), set_by: me });
+    if (failed) return problem.textContent = t("saveError");
+    toast(t("saved")); draw();
+  }, "plus");
+  box.append(card(t("holidays"), h("div", { className: "fields" }, field(t("date"), holidayDate), field(t("holidayName"), title)), problem, h("div", { className: "actions" }, add),
+    holidays.filter(d => d.date.slice(0, 4) === date.slice(0, 4)).map(d => h("div", { className: "line" }, h("b", { textContent: day(d.date) + " — " + d.title }),
+      btn(t("remove"), "outline", async () => {
+        if (!await ask(t("remove"), d.title, t("remove"))) return;
+        const { error: failed } = await client.from("staff_holidays").delete().eq("date", d.date);
+        toast(t(failed ? "saveError" : "saved")); draw();
+      })))));
+}
+VIEWS.staffday = staffDayView;
 
 // Each part of the report can also be taken on its own.
 const REPORT_PARTS = {
   students: ["r_students", "r_new", "r_left"], att: ["r_att", "r_absentees"], exams: ["r_exams", "r_top"],
-  staff: ["r_staff", "r_times"], work: ["r_work"], fees: ["r_fees", "r_unpaid", "r_received"], money: ["r_donations", "r_expenses", "totals"]
+  staff: ["r_staff", "r_changes", "r_holidays", "r_times"], work: ["r_work"], fees: ["r_fees", "r_unpaid", "r_received"], money: ["r_donations", "r_expenses", "totals"]
 };
 const reportKey = "tqcMonthly" + (CONFIG.code === "TQC" ? "" : "-" + CONFIG.code);
 const lastMonth = () => { const [y, m] = thisMonth().split("-").map(Number); return m === 1 ? (y - 1) + "-12" : y + "-" + pad2(m - 1); };
@@ -75,6 +145,7 @@ async function monthlyDoc(month, part = "") {
     rows("fee_invoices", "id"), rows("fee_payments", "id"), rows("donations", "id"), rows("expenses", "id"),
     rows("student_comments", "id"),
     rows("staff_attendance", "date", true, { gte: { date: start }, lte: { date: end } }).catch(() => null)]);
+  const holidays = (await holidayRows()).filter(d => inMonth(d.date)), closed = new Set(holidays.map(d => d.date));
   const byStudent = Object.fromEntries(students.map(s => [s.id, s]));
   const nameOfStudent = id => (byStudent[id] || {}).name || "", className = id => x.classes[id] || "";
   const sum = (list, key = "amount") => Math.round(list.reduce((n, r) => n + Number(r[key]), 0) * 100) / 100;
@@ -127,11 +198,15 @@ async function monthlyDoc(month, part = "") {
   // Staff. A working day is a day on which anyone checked in.
   const people = x.users.filter(u => STAFF_ROLES.includes(u.role) && u.active !== false);
   if (staffRows) {
-    const working = [...new Set(staffRows.map(r => r.date))];
-    blocks.push(table("r_staff", [[t("r_name"), 3], [t("r_role"), 2], [t("present"), 1], [t("late"), 1], [t("absent"), 1]], people.map(u => {
-      const mine = staffRows.filter(r => r.email === u.email);
-      return [userName(u), t(u.role), mine.length, mine.filter(r => isLate(r, x.links)).length, working.filter(d => d !== today() && !mine.some(r => r.date === d)).length];
+    const working = [...new Set(staffRows.filter(dayState).map(r => r.date))].filter(d => !closed.has(d));
+    blocks.push(table("r_staff", [[t("r_name"), 3], [t("r_role"), 2], [t("present"), 1], [t("late"), 1], [t("r_leave"), 1], [t("absent"), 1]], people.map(u => {
+      const mine = staffRows.filter(r => r.email === u.email), days = state => mine.filter(r => dayState(r) === state);
+      const absent = working.filter(d => { const state = dayState(mine.find(r => r.date === d)); return state === "absent" || !state && d !== today(); });
+      return [userName(u), t(u.role), days("present").length, days("present").filter(r => isLate(r, x.links)).length, days("leave").length, absent.length];
     })));
+    blocks.push(table("r_changes", [[t("r_date"), 2], [t("r_name"), 3], [t("status"), 2], [t("reason"), 3], [t("changedBy"), 2]],
+      staffRows.filter(r => r.status).map(r => [day(r.date), nameOf(r.email), t(r.status), r.reason, nameOf(r.set_by)])));
+    blocks.push(table("r_holidays", [[t("r_date"), 2], [t("r_name"), 4]], holidays.map(d => [day(d.date), d.title])));
   }
   blocks.push(table("r_work", [[t("r_name"), 3], [t("class_id"), 3], [t("students"), 1], [t("r_days"), 1], [t("r_tests"), 1], [t("r_notes"), 1]],
     people.filter(u => u.role === "teacher").map(u => {
@@ -158,7 +233,7 @@ async function monthlyDoc(month, part = "") {
   blocks.push({ type: "totals", key: "totals", items: [[t("r_income"), money(income)], [t("r_spent"), money(sum(spent))], [t("r_left2"), money(income - sum(spent))]] });
 
   if (staffRows) blocks.push(table("r_times", [[t("r_date"), 2], [t("r_name"), 3], [t("inAt"), 2], [t("outAt"), 2]],
-      staffRows.map(r => [day(r.date), nameOf(r.email), timeOf(r.check_in), r.check_out ? timeOf(r.check_out) : t("noOut")])));
+      staffRows.filter(r => r.check_in).map(r => [day(r.date), nameOf(r.email), timeOf(r.check_in), r.check_out ? timeOf(r.check_out) : t("noOut")])));
 
   return { title: part ? t("part_" + part) : t("monthlyReport"), subtitle: monthName(month), blocks: part ? blocks.filter(b => REPORT_PARTS[part].includes(b.key)) : blocks };
 }

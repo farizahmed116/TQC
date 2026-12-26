@@ -79,7 +79,7 @@ function practiceData(mine) {
     // Times are Pakistan time: around 8:00 to 13:00.
     staff_attendance.push({ id: staff_attendance.length + 1, email, date, check_in: date + "T" + (k % 7 === 0 ? "03:25" : "02:55") + ":00Z", check_out: date + "T08:00:00Z" });
   }
-  return { staff_attendance, allowed_users: users, classes, subjects, assignments, students, student_contacts, attendance, test_marks, class_fees, student_fees, fee_invoices, fee_payments, donations, expenses, student_comments, exam_papers, activity_log };
+  return { staff_attendance, staff_holidays: [], allowed_users: users, classes, subjects, assignments, students, student_contacts, attendance, test_marks, class_fees, student_fees, fee_invoices, fee_payments, donations, expenses, student_comments, exam_papers, activity_log };
 }
 
 const PRACTICE_ROLES = ["head", "teacher", "admission_officer", "accountant"];
@@ -135,7 +135,7 @@ function practiceDefaults(name, row, all) {
     donations: { id, receipt_no: next("receipt_no"), received_on: date, received_by: by, cancelled: false, cancel_reason: "", created_at: now },
     expenses: { id, spent_on: date, created_by: by, cancelled: false, cancel_reason: "", created_at: now },
     exam_papers: { id, created_by: by, created_at: now },
-    staff_attendance: { id, email: by, date, check_in: now, check_out: null },
+    staff_attendance: { id, email: by, date, check_in: now, check_out: null, status: "", reason: "", set_by: "" },
     student_comments: { id, created_by: by, created_at: now, resolved: false, resolve_note: "" }
   }[name] || {};
   // Numbers the database assigns are never taken from the form.
