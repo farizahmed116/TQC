@@ -5,16 +5,54 @@ const practiceDirty = () => practice.on && Object.keys(practice.tables).length >
 
 function showPractice(on) {
   practice.on = on; practice.tables = {};
+  if (on) seedPractice();
   paintPractice();
+}
+
+// Invented data to try each role on. It lives only in memory, and the signed-in account plays the teacher.
+function seedPractice() {
+  const mine = user.email.toLowerCase();
+  const copy = JSON.parse(JSON.stringify(DEMO).split("teacher@example.com").join(mine));
+  copy.students.forEach((s, i) => Object.assign(s, { status: "active", gender: i % 2 ? "f" : "m" }));
+  copy.student_contacts = []; copy.exam_papers = [];
+  practice.tables = copy;
+}
+
+const PRACTICE_ROLES = ["head", "teacher", "admission_officer", "accountant"];
+function practiceRole(next) {
+  role = next; view = { page: "home" };
+  render(); paintPractice(); go("home");
+}
+
+// A teacher only gets their own classes, as the database would give them.
+function practiceScope(name, list) {
+  if (role !== "teacher") return list;
+  const mine = user.email.toLowerCase();
+  const links = (practice.tables.assignments || []).filter(a => a.teacher_email === mine);
+  const classes = new Set(links.map(a => String(a.class_id)));
+  const students = () => new Set(practice.tables.students.filter(s => classes.has(String(s.class_id))).map(s => String(s.id)));
+  if (name === "assignments") return links;
+  if (name === "classes") return list.filter(r => classes.has(String(r.id)));
+  if (["subjects", "students", "attendance", "test_marks"].includes(name)) return list.filter(r => classes.has(String(r.class_id)));
+  if (name === "student_comments") { const own = students(); return list.filter(r => own.has(String(r.student_id))); }
+  if (name === "exam_papers") return list.filter(r => r.created_by === mine);
+  if (name === "student_contacts") return [];
+  return list;
 }
 
 function paintPractice() {
   const bar = $("practice");
   bar.hidden = !practice.on;
+  const roles = () => h("div", { className: "roles" }, h("small", { textContent: t("practiceRole") }),
+    PRACTICE_ROLES.filter(r => PAGES[r]).map(r => {
+      const b = h("button", { type: "button", textContent: t(r), onclick: () => practiceRole(r) });
+      b.setAttribute("aria-pressed", r === role);
+      return b;
+    }));
   bar.replaceChildren(...(practice.on ? [h("span", { textContent: t("practiceBar") }),
-    h("button", { type: "button", textContent: t("practiceReset"), onclick: clearPractice })] : []));
+    h("button", { type: "button", textContent: t("practiceReset"), onclick: clearPractice }), roles()] : []));
 }
-function clearPractice() { practice.tables = {}; toast(t("practiceCleared")); draw(); }
+function clearPractice() { seedPractice(); toast(t("practiceCleared")); draw(); }
 
 const same = (a, b) => String(a) === String(b);
 const passes = (row, [op, k, v]) => op === "eq" ? same(row[k], v) : op === "in" ? v.some(x => same(row[k], x)) : op === "gte" ? row[k] >= v : row[k] <= v;
@@ -57,7 +95,7 @@ function practiceTable(name, real) {
   const run = async q => {
     const list = await load(name), match = r => q.filters.every(f => passes(r, f));
     let out = [];
-    if (q.op === "select") out = list.filter(match);
+    if (q.op === "select") out = practiceScope(name, list).filter(match);
     if (q.op === "insert") for (const v of q.values) { const row = practiceDefaults(name, v, list); list.push(row); out.push(row); }
     if (q.op === "update") { out = list.filter(match); for (const r of out) Object.assign(r, q.values[0]); }
     if (q.op === "upsert") for (const v of q.values) {

@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.25.0";
+const APP_VERSION = "2.26.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -80,6 +80,7 @@ async function loadStaff() {
   staff = {};
   try {
     if (guest) for (const u of DEMO.allowed_users) staff[u.email] = u.full_name;
+    else if (practice.on) for (const u of practice.tables.allowed_users) staff[u.email] = u.full_name;
     else if (role === "head" || role === "accountant") {
       const { data } = await client.rpc("staff_names");
       for (const u of data || []) if (u.full_name) staff[u.email] = u.full_name;
@@ -798,6 +799,7 @@ async function start() {
     if (sessionError && sessionError.name === "AuthRetryableFetchError") { show("offline"); return; }
     if (!session) { toLogin(authError ? "error" : ""); return; }
     const email = session.user.email.toLowerCase();
+    showPractice(false);
     const { data, error } = await client.from("allowed_users").select("*").eq("email", email).maybeSingle();
     if (error) throw error;
     if (!data || data.active === false || !PAGES[data.role]) {
