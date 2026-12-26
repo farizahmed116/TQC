@@ -29,16 +29,17 @@ async function staffCard() {
   try { mine = await rows("staff_attendance", "date", true, { eq: { email: me }, gte: { date: thisMonth() + "-01" } }); }
   catch (e) { return null; }  // until update_4.4.sql has run
   const now = mine.find(r => r.date === today());
-  const press = async (b, work) => {
+  const press = async (b, work, kind) => {
     b.disabled = true;
     const { error } = await work();
+    if (error && netError(error) && queueStaff(kind)) return goOffline();
     toast(t(error ? "saveError" : "saved"));
     draw();
   };
   const button = (label, kind, work) => btn(t(label), kind + " big", async e => {
     const b = e.currentTarget;
     if (label === "checkOut" && !await ask(t("checkOut"), t("checkOutAsk"), t("checkOut"))) return;
-    press(b, work);
+    press(b, work, label === "checkIn" ? "in" : "out");
   }, "check");
   const holiday = (await holidayRows()).find(d => d.date === today());
   // A day the Head Admin has marked, or a holiday, needs no button.
@@ -67,7 +68,7 @@ async function staffToday(x) {
   return card(t("staffToday"), holiday ? h("p", {}, h("b", { textContent: t("holiday") + " — " + holiday.title })) : null, people.map(u => {
     const r = list.find(a => a.email === u.email), state = dayState(r);
     const value = state === "leave" || state === "absent" ? t(state) : !state ? t("notIn")
-      : [r.check_in ? t("inAt") + ": " + timeOf(r.check_in) : t("present"), r.check_out ? t("outAt") + ": " + timeOf(r.check_out) : "", isLate(r, x.links) ? t("late") : ""].filter(Boolean).join("  •  ");
+      : [r.check_in ? t("inAt") + ": " + timeOf(r.check_in) : t("present"), r.check_out ? t("outAt") + ": " + timeOf(r.check_out) : "", isLate(r, x.links) ? t("late") : "", r.offline_in || r.offline_out ? t("offMark") : ""].filter(Boolean).join("  •  ");
     return h("div", { className: "line" }, h("b", { textContent: userName(u), dir: "auto" }), h("span", { textContent: value }));
   }), h("div", { className: "actions" }, btn(t("fixStaff"), "outline", () => go("staffday"))));
 }
@@ -109,7 +110,7 @@ async function staffDayView(box) {
       }))));
     const mine = list.filter(r => r.email === person.email && dayState(r)).reverse();
     box.append(card(t("monthDays"), mine.length ? mine.map(r => h("div", { className: "line" },
-      h("b", { textContent: day(r.date) }), h("span", { textContent: [t(dayState(r)), r.reason].filter(Boolean).join(" — ") }))) : emptyState("log", t("empty"))));
+      h("b", { textContent: day(r.date) }), h("span", { textContent: [t(dayState(r)), r.reason, r.offline_in || r.offline_out ? t("offMark") : ""].filter(Boolean).join(" — ") }))) : emptyState("log", t("empty"))));
   }
   const holidayDate = input("date", date, t("date"), { dir: "ltr" }), title = input("text", "", t("holidayName")), problem = h("p", { className: "error", role: "alert" });
   const add = btn(t("addHoliday"), "primary", async () => {

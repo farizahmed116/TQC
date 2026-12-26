@@ -81,6 +81,7 @@ async function attendanceView(box) {
       if (!chosen.length) return toast(t("nothingMarked"));
       save.disabled = true;
       const { error } = await client.from("attendance").upsert(chosen, { onConflict: "student_id,class_id,date" });
+      if (error && netError(error) && queueClass(classId, className, view.date, Object.fromEntries(chosen.map(c => [c.student_id, c.status])))) { view.draft = null; return goOffline(); }
       toast(t(error ? "saveError" : "saved"));
       if (error) save.disabled = false;
       else { view.draft = null; draw(); }

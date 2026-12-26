@@ -37,7 +37,7 @@ async function lockCheck() {
 function lockClose() {
   const screenEl = $("lockScreen");
   if (screenEl) screenEl.remove();
-  $("app").inert = false;
+  $("app").inert = $("offwork").inert = false;
 }
 function lockShow() {
   if ($("lockScreen")) return;
@@ -53,8 +53,8 @@ function lockShow() {
     if (ok) { unlocked = true; lockClose(); } else error.textContent = t("lockFailed");
   };
   // Logging out here removes the lock too, so a broken sensor can never shut someone out: Google sign-in is needed again.
-  const out = btn(t("logout"), "outline", () => { lockWrite(lockKey(), null); lockClose(); logout(); });
-  $("app").inert = true;
+  const out = btn(t("logout"), "outline", () => { lockWrite(lockKey(), null); lockClose(); logout(true); });
+  $("app").inert = $("offwork").inert = true;
   document.body.append(h("div", { id: "lockScreen", role: "dialog", ariaModal: "true" },
     h("img", { src: "logo.png", alt: "" }), h("h2", { textContent: t("lockScreen") }), btn(t("lockOpen"), "primary", open), error, out));
   open();
@@ -87,5 +87,5 @@ function lockCard() {
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) hiddenAt = Date.now();
-  else if (screen === "app" && user && hiddenAt && Date.now() - hiddenAt > LOCK_AFTER && lockRead(lockKey())) lockShow();
+  else if ((screen === "app" || screen === "offwork") && user && hiddenAt && Date.now() - hiddenAt > LOCK_AFTER && lockRead(lockKey())) lockShow();
 });

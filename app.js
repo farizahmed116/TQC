@@ -1,5 +1,5 @@
 // Keep this equal to version.json and the ?v= values in index.html.
-const APP_VERSION = "2.38.0";
+const APP_VERSION = "2.39.0";
 
 // Google or Supabase report a failed sign-in in the address. Read it before anything clears it.
 let authError = "";
@@ -10,10 +10,10 @@ for (const part of [location.search.slice(1), location.hash.slice(1)]) {
 if (authError) history.replaceState(null, "", location.pathname);
 
 const $ = id => document.getElementById(id);
-const SCREENS = ["status","update","offline","login","app"];
+const SCREENS = ["status","update","offline","offwork","login","app"];
 let fullName = "";
 let screen = "status", latest = APP_VERSION, client = null, user = null, role = null, msgKey = "", channel = null;
-let guest = false;
+let guest = false, ownerAccount = false;
 let view = { page: "home" }, drawing = 0, timer = 0;
 let lang = "ur";
 try { if (localStorage.getItem("lang") === "en") lang = "en"; } catch (e) {}
@@ -216,9 +216,10 @@ async function draw(fresh) {
   try {
     await VIEWS[view.page](box);
   } catch (e) {
+    if (!navigator.onLine && !guest) return goOffline();
     box.replaceChildren(card(null, emptyState("refresh", t("dbUpdate"), btn(t("retry"), "outline", () => draw(true)))));
   }
-  if (turn === drawing) { $("view").replaceChildren(box); countUnread(); }
+  if (turn === drawing) { $("view").replaceChildren(box); countUnread(); if (view.page === "home" || view.page === "attendance") saveOffline(ownerAccount); }
 }
 
 function logLine(r) {
@@ -275,6 +276,8 @@ const VIEWS = {
     box.append(h("div", { className: "banner" }, h("h2", { textContent: t("salam") + (lang === "ur" ? "، " : ", ") + $("who").textContent }),
       h("p", { textContent: t(role) + "  •  " + new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) }),
       guest ? null : h("p", {}, h("bdi", { textContent: user.email }))));
+    const late = offlineNotice();
+    if (late) box.append(late);
     const notice = await messageNotice();
     if (notice) box.append(notice);
     const own = await staffCard();
@@ -722,7 +725,11 @@ async function userForm(box, teacher) {
   }, () => assigned ? go("teachers", { times: saved.email }) : go(page));
 }
 
-async function logout() { if (!guest) await client.auth.signOut({ scope: "local" }); toLogin(); }
+// Logging out from the lock screen must not stop to ask: the lock is already gone by then.
+async function logout(forced) {
+  if (forced !== true && !guest && myQueue().length && !await ask(t("logout"), t("offLogout"), t("logout"))) return;
+  if (!guest && client) await client.auth.signOut({ scope: "local" }); toLogin();
+}
 
 // Redraws every visible string, so switching needs no reload.
 function render() {
@@ -772,7 +779,7 @@ async function isCurrent() {
     const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
     if (!res.ok) throw new Error(res.status);
     latest = (await res.json()).version;
-  } catch (e) { show("offline"); return false; }
+  } catch (e) { goOffline(); return false; }
   if (latest !== APP_VERSION) { show("update"); return false; }
   return true;
 }
@@ -787,6 +794,7 @@ function loadScript(src) {
 
 function toLogin(key = "") {
   lockClose(); unlocked = false;
+  if (!key) keep("tqcOffline");
   user = null; role = null; guest = false; msgKey = key; fullName = ""; view = { page: "home" };
   if (channel) { client.removeChannel(channel); channel = null; }
   $("view").replaceChildren();
@@ -805,17 +813,17 @@ function listen() {
 
 async function start() {
   show("status");
-  const library = client ? null : loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2").then(() => true, () => false);
+  const library = client ? null : window.supabase ? Promise.resolve(true) : loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2").then(() => true, () => false);
   if (!await isCurrent()) return;
   if (!CONFIG.url || !CONFIG.key) { toLogin("notSet"); $("loginBtn").disabled = true; return; }
   try {
     if (!client) {
-      if (!await library) throw new Error("library");
+      if (!await library) throw new Error("library failed to load");
       client = practiceClient(supabase.createClient(CONFIG.url, CONFIG.key));
     }
     const { data: { session }, error: sessionError } = await client.auth.getSession();
     // A saved sign-in that could not be renewed for lack of a connection is still signed in.
-    if (sessionError && sessionError.name === "AuthRetryableFetchError") { show("offline"); return; }
+    if (sessionError && sessionError.name === "AuthRetryableFetchError") { goOffline(); return; }
     if (!session) { toLogin(authError ? "error" : ""); return; }
     const email = session.user.email.toLowerCase();
     showPractice(false);
@@ -830,16 +838,21 @@ async function start() {
     showPractice(!!data.owner);
     const saved = user.user_metadata && user.user_metadata.lang;
     if (saved === "ur" || saved === "en") setLang(saved, false); else setLang(lang);
-    if (await isCurrent()) { show("app"); listen(); go("home"); lockStart(); }
+    if (await isCurrent()) {
+      await sendQueue();
+      show("app"); listen(); go("home"); lockStart(); warmShell(); ownerAccount = !!data.owner; saveOffline(ownerAccount);
+    }
   } catch (e) {
     // A weak connection must not look like being signed out.
-    if (!navigator.onLine || /fetch|network|load/i.test(e && (e.message || e.type) || "")) show("offline");
+    if (!navigator.onLine || /fetch|network|load/i.test(e && (e.message || e.type) || "")) goOffline();
     else toLogin("error");
   }
 }
 addEventListener("online", () => { if (screen === "offline") start(); });
 
-document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { setLang(b.dataset.lang); draw(); });
+document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => {
+  if (screen === "offwork") { setLang(b.dataset.lang, false); drawOffline(); } else { setLang(b.dataset.lang); draw(); }
+});
 $("menuBtn").append(icon("menu"));
 $("menuBtn").onclick = () => menu(!$("app").classList.contains("open"));
 $("scrim").onclick = () => menu(false);
